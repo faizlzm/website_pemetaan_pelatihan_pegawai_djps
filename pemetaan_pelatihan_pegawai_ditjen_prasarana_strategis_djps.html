@@ -1,0 +1,3285 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pemetaan Pelatihan Pegawai — Ditjen Prasarana Strategis</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS — Kementerian Pekerjaan Umum (Ditjen Prasarana Strategis)
+       ===================================================================== */
+    :root {
+      --pu-navy: #223468;
+      --pu-navy-sidebar: #192852;
+      --pu-navy-dark: #131F40;
+      --pu-navy-wash: #EEF3FA;
+      --pu-gold: #FCB717;
+      --pu-gold-hover: #E5A40D;
+      --pu-gold-soft: #FFFCF2;
+      --pu-gold-border: #F2D37D;
+      --pu-gold-text: #9A6700;
+
+      --bg-slate: #F1F4F8;
+      --card-white: #FFFFFF;
+      --bg-subtle: #F8FAFC;
+      --border: #DCE3EC;
+      --border-soft: #EDF2F7;
+      --border-dashed: #CBD5E1;
+      --bar-track: #EDF2F7;
+
+      --text-dark: #0F172A;
+      --text-sub: #475569;
+      --text-muted: #64748B;
+
+      --slate-unmapped: #94A3B8;
+      --green-bg: #F0FDF4;
+      --green-border: #BBF7D0;
+      --green-text: #15803D;
+
+      --red-bg: #FEF2F2;
+      --red-border: #FECACA;
+      --red-text: #B91C1C;
+
+      --sidebar-width: 244px;
+      --header-height: 62px;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.03);
+      --shadow-modal: 0 20px 44px -12px rgba(15, 23, 42, 0.28);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--text-dark);
+      background-color: var(--bg-slate);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+    /* =====================================================================
+       LAYOUT SHELL — STICKY SIDEBAR & MAIN AREA
+       ===================================================================== */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+      width: 100%;
+    }
+
+    .sidebar {
+      width: var(--sidebar-width);
+      flex-shrink: 0;
+      height: 100vh;
+      position: sticky;
+      top: 0;
+      background-color: var(--pu-navy-sidebar);
+      color: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      z-index: 60;
+      transition: transform 0.22s ease;
+    }
+
+    .sidebar-brand {
+      padding: 16px 16px 15px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    /* Kotak persegi tajam logo Kementerian PU tanpa lengkungan sudut */
+    .pu-logo-wrap {
+      width: 40px;
+      height: 40px;
+      border-radius: 0;
+      overflow: hidden;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .brand-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #FFFFFF;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-subtitle {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--pu-gold);
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 0;
+    }
+
+    .nav-group { margin-bottom: 16px; }
+
+    .nav-group-label {
+      padding: 0 16px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #94A3B8;
+    }
+
+    .nav-item {
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-left: 3px solid transparent;
+      padding: 9px 14px 9px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: #CBD5E1;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.14s, color 0.14s, border-color 0.14s;
+    }
+
+    .nav-item:hover {
+      background-color: rgba(255, 255, 255, 0.06);
+      color: #FFFFFF;
+    }
+
+    .nav-item.active {
+      background-color: rgba(255, 255, 255, 0.10);
+      border-left-color: var(--pu-gold);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+
+    .nav-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .nav-item svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      stroke-width: 1.8;
+    }
+
+    .nav-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #FFFFFF;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .nav-badge.gold {
+      background: rgba(252, 183, 23, 0.22);
+      color: #FDE68A;
+    }
+
+    .sidebar-footer {
+      padding: 12px 14px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .source-box {
+      background: var(--pu-navy-dark);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 11px 12px;
+    }
+
+    .source-box-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #94A3B8;
+    }
+
+    .source-box-name {
+      margin-top: 4px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .source-box-meta {
+      font-size: 11px;
+      color: #CBD5E1;
+      margin-top: 2px;
+    }
+
+    .btn-sidebar-upload {
+      margin-top: 10px;
+      width: 100%;
+      appearance: none;
+      border: none;
+      border-radius: var(--radius-sm);
+      background-color: var(--pu-gold);
+      color: var(--pu-navy-sidebar);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 8px 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+
+    .btn-sidebar-upload:hover { background-color: var(--pu-gold-hover); }
+
+    .btn-sidebar-reset {
+      margin-top: 7px;
+      width: 100%;
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #CBD5E1;
+      font-family: inherit;
+      font-size: 11.5px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 2px 0;
+    }
+
+    .btn-sidebar-reset:hover { color: #FFFFFF; }
+
+    .sidebar-caption {
+      margin-top: 10px;
+      font-size: 10.5px;
+      color: #94A3B8;
+      text-align: center;
+    }
+
+    .sidebar-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.48);
+      z-index: 50;
+    }
+    .sidebar-backdrop.open { display: block; }
+
+    .main-area {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      background: var(--bg-slate);
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      height: var(--header-height);
+      background-color: var(--card-white);
+      border-bottom: 1px solid #E2E8F0;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .btn-hamburger {
+      display: none;
+      appearance: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      width: 36px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+      color: var(--pu-navy);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--pu-navy);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .page-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .content-wrapper {
+      flex: 1;
+      padding: 20px 24px 24px;
+      width: 100%;
+      max-width: 1440px;
+      margin: 0 auto;
+      box-sizing: border-box;
+    }
+
+    .page-section { display: none; }
+    .page-section.active { display: block; }
+
+    /* =====================================================================
+       COMMON COMPONENTS: CARDS, BADGES, BUTTONS, INPUTS
+       ===================================================================== */
+    .card {
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+      line-height: 1.25;
+    }
+
+    .card-subtitle {
+      margin: 2px 0 0;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      line-height: 1.3;
+    }
+
+    .card-body { padding: 16px 18px; }
+
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 13px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--card-white);
+      color: var(--pu-navy);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.14s, border-color 0.14s;
+    }
+
+    .btn:hover { background: var(--bg-subtle); border-color: #94A3B8; }
+    .btn:focus-visible { outline: 2px solid var(--pu-navy); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    .btn-h38 { height: 38px; padding: 0 14px; }
+
+    .btn-primary {
+      background: var(--pu-navy);
+      border-color: var(--pu-navy);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: var(--pu-navy-sidebar); border-color: var(--pu-navy-sidebar); }
+
+    .btn-navy-outline {
+      background: var(--card-white);
+      border-color: var(--pu-navy);
+      color: var(--pu-navy);
+      font-weight: 600;
+    }
+    .btn-navy-outline:hover { background: var(--pu-navy-wash); }
+
+    .btn-danger-outline { color: var(--red-text); border-color: var(--border); }
+    .btn-danger-outline:hover { background: var(--red-bg); border-color: var(--red-border); }
+
+    .btn-danger { background: var(--red-text); border-color: var(--red-text); color: #FFFFFF; }
+    .btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      white-space: nowrap;
+    }
+
+    .badge-navy { background: var(--pu-navy); border-color: var(--pu-navy); color: #FFFFFF; }
+    .badge-navy-soft { background: var(--pu-navy-wash); border-color: #CBD5E1; color: var(--pu-navy); }
+    .badge-gold { background: var(--pu-gold-soft); border-color: var(--pu-gold-border); color: var(--pu-gold-text); }
+    .badge-green { background: var(--green-bg); border-color: var(--green-border); color: var(--green-text); }
+    .badge-red { background: var(--red-bg); border-color: var(--red-border); color: var(--red-text); }
+
+    .form-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-sub);
+      margin-bottom: 4px;
+    }
+
+    .form-control {
+      width: 100%;
+      height: 38px;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--text-dark);
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      outline: none;
+    }
+    .form-control:focus { border-color: var(--pu-navy); box-shadow: 0 0 0 2px rgba(34, 52, 104, 0.12); }
+    textarea.form-control { height: auto; padding: 8px 10px; resize: vertical; min-height: 60px; }
+
+    /* =====================================================================
+       HALAMAN 1: BERANDA — 3-COLUMN EQUAL HEIGHT & 2 SHORTCUT CARDS
+       ===================================================================== */
+    .beranda-3col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+
+    .beranda-card {
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 20px 14px;
+    }
+
+    .beranda-card-head {
+      min-height: 44px;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .beranda-card-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .beranda-card-footer {
+      margin-top: auto;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    .sec-head-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 7px;
+      font-size: 12px;
+    }
+
+    .sec-head-title { font-weight: 700; color: var(--pu-navy); }
+    .sec-head-meta { font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+    .seg-bar {
+      display: flex;
+      width: 100%;
+      height: 28px;
+      border-radius: 5px;
+      overflow: hidden;
+      gap: 2px;
+      background: var(--card-white);
+    }
+
+    .seg-part {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      border: none;
+      cursor: pointer;
+      padding: 0 6px;
+      font-family: inherit;
+      transition: filter 0.14s;
+    }
+
+    .seg-part:hover { filter: brightness(1.07); }
+    .seg-part.navy { background: var(--pu-navy); color: #FFFFFF; }
+    .seg-part.gold { background: var(--pu-gold); color: var(--text-dark); }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 7px;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-sub);
+    }
+
+    .legend-item.gold-text { color: var(--pu-gold-text); font-weight: 600; }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .legend-swatch.navy { background: var(--pu-navy); }
+    .legend-swatch.gold { background: var(--pu-gold); }
+    .legend-swatch.slate { background: var(--slate-unmapped); }
+
+    .dashed-divider {
+      border: none;
+      border-top: 1px dashed #E2E8F0;
+      margin: 12px 0;
+    }
+
+    /* Proportional Stacked Bars with 0-100% Gridlines */
+    .axis-chart-wrap { position: relative; padding-bottom: 4px; }
+
+    .axis-gridlines {
+      position: absolute;
+      inset: 0 0 22px 0;
+      pointer-events: none;
+    }
+
+    .axis-gridline {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-left: 1px dotted #CBD5E1;
+    }
+
+    .axis-rows {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .axis-row-btn {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      padding: 2px 0;
+      margin: 0;
+      font-family: inherit;
+      cursor: pointer;
+      border-radius: 4px;
+      transition: background-color 0.12s;
+    }
+
+    .axis-row-btn:hover { background: var(--bg-subtle); }
+
+    .axis-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 3px;
+      font-size: 12px;
+    }
+
+    .axis-row-label { font-weight: 700; color: var(--text-dark); }
+    .axis-row-val { font-weight: 700; color: var(--text-dark); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .axis-track {
+      width: 100%;
+      background: var(--bar-track);
+      border-radius: 3px;
+      overflow: hidden;
+      display: flex;
+      align-items: stretch;
+    }
+    .axis-track.h14 { height: 14px; }
+    .axis-track.h13 { height: 13px; }
+
+    .axis-seg { height: 100%; transition: width 0.22s ease; }
+    .axis-seg + .axis-seg { border-left: 1px solid #FFFFFF; }
+    .axis-seg.navy { background: var(--pu-navy); }
+    .axis-seg.gold { background: var(--pu-gold); }
+    .axis-seg.slate { background: var(--slate-unmapped); }
+
+    .axis-row-caption {
+      margin-top: 2px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .axis-baseline {
+      margin-top: 9px;
+      border-top: 1px solid #CBD5E1;
+      padding-top: 4px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .axis-tick { position: relative; display: inline-block; }
+    .axis-tick::before {
+      content: '';
+      position: absolute;
+      top: -7px;
+      left: 50%;
+      width: 1px;
+      height: 5px;
+      background: #94A3B8;
+    }
+    .axis-tick:first-child::before { left: 0; }
+    .axis-tick:last-child::before { left: auto; right: 0; }
+
+    /* Card 2 single clean toolbar */
+    .mode-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .pill-toggle {
+      display: inline-flex;
+      background: var(--bg-slate);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+      flex-shrink: 0;
+    }
+
+    .pill-toggle button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .pill-toggle button.active {
+      background: var(--pu-navy);
+      color: #FFFFFF;
+    }
+
+    /* Card 3: 4 Status Tiles */
+    .tile-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .cat-tile {
+      border-radius: 8px;
+      padding: 11px 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .cat-tile.empty {
+      border: 1px dashed var(--border-dashed);
+      background: #FAFBFD;
+    }
+
+    .cat-tile.active {
+      border: 1px solid var(--pu-gold-border);
+      border-left: 4px solid var(--pu-gold);
+      background: var(--pu-gold-soft);
+      padding-left: 10px;
+    }
+
+    .cat-tile-title { font-size: 13px; font-weight: 700; line-height: 1.25; }
+    .cat-tile.empty .cat-tile-title { color: var(--text-sub); }
+    .cat-tile.active .cat-tile-title { color: var(--text-dark); }
+    .cat-tile-sub { margin-top: 2px; font-size: 11.5px; color: var(--text-muted); }
+    .cat-tile-right { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+
+    /* Bottom 2 Shortcut Cards */
+    .shortcut-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .shortcut-card {
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-card);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    /* =====================================================================
+       HALAMAN 2 & 5: FILTER BAR 2 BARIS SEIMBANG & SPLIT VIEW
+       ===================================================================== */
+    .filter-card-body { padding: 14px 18px; }
+
+    .filter-row-1 {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.4fr) minmax(200px, 1.3fr) minmax(160px, 0.9fr) auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .filter-row-2 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .a2-filter-grid {
+      display: grid;
+      grid-template-columns: minmax(260px, 1.5fr) minmax(180px, 1fr) minmax(150px, 0.85fr) auto auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .active-chips-bar {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      background: var(--bg-subtle);
+      border-top: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border);
+    }
+    .active-chips-bar.open { display: flex; }
+
+    .chip-removable {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--pu-navy-wash);
+      border: 1px solid #CBD5E1;
+      color: var(--pu-navy);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .chip-removable button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--pu-navy);
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+    }
+
+    .split-layout {
+      display: grid;
+      grid-template-columns: minmax(310px, 34%) minmax(0, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+      align-items: start;
+    }
+
+    .emp-list-panel {
+      height: calc(100vh - 270px);
+      min-height: 440px;
+      max-height: 680px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .emp-list-scroll {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .emp-item {
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      cursor: pointer;
+    }
+    .emp-item:hover { background: var(--bg-subtle); }
+    .emp-item.selected {
+      background: var(--pu-navy-wash);
+      border-left: 3px solid var(--pu-navy);
+      padding-left: 13px;
+    }
+
+    .emp-item-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .emp-item-sub {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .emp-more-btn-wrap {
+      padding: 10px 14px;
+      text-align: center;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--bg-subtle);
+    }
+
+    .detail-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px 20px;
+    }
+
+    .profile-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+
+    .profile-value {
+      margin-top: 2px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-dark);
+      word-break: break-word;
+    }
+
+    .issue-alert-box {
+      margin-top: 16px;
+      padding: 11px 14px;
+      background: var(--pu-gold-soft);
+      border: 1px solid var(--pu-gold-border);
+      border-left: 3px solid var(--pu-gold);
+      border-radius: 6px;
+      font-size: 12.5px;
+      color: var(--pu-gold-text);
+    }
+
+    /* =====================================================================
+       KPI STRIP, TABLES, TOP-5 BARS, TABS
+       ===================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .kpi-value {
+      margin-top: 4px;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--pu-navy);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-value.green { color: var(--green-text); }
+    .kpi-meta { margin-top: 2px; font-size: 11.5px; color: var(--text-muted); }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .top5-row { margin-bottom: 9px; }
+    .top5-top { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 3px; gap: 8px; }
+    .top5-label { font-weight: 500; color: var(--text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .top5-val { font-weight: 700; color: var(--pu-navy); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .top5-track { height: 8px; background: var(--bar-track); border-radius: 999px; overflow: hidden; }
+    .top5-fill { height: 100%; background: var(--pu-navy); border-radius: 999px; }
+
+    .table-wrap { width: 100%; overflow-x: auto; }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+
+    table.data-table th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      text-align: left;
+      padding: 10px 14px;
+      background: var(--bg-subtle);
+      color: var(--text-sub);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    table.data-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      vertical-align: top;
+    }
+
+    table.data-table tbody tr:hover { background: var(--bg-subtle); }
+    table.data-table th.num, table.data-table td.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .pagination {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 16px;
+      border-top: 1px solid var(--border-soft);
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    .empty-state {
+      padding: 26px 16px;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      background: #FAFBFD;
+      border: 1px dashed var(--border-dashed);
+      border-radius: 8px;
+    }
+
+    .empty-state-title { font-weight: 700; color: var(--text-sub); margin-bottom: 4px; }
+
+    /* Pills & Program List */
+    .pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .pill-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--card-white);
+      color: var(--text-sub);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .pill-btn.active { background: var(--pu-navy); border-color: var(--pu-navy); color: #FFFFFF; }
+
+    .program-item {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--pu-gold);
+      border-radius: 8px;
+      padding: 13px 16px;
+      background: var(--card-white);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    /* Issue Cards */
+    .issue-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .issue-card {
+      background: var(--card-white);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .issue-card.excluded { border-color: var(--red-border); background: #FFFDFD; }
+
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      user-select: none;
+    }
+
+    .switch-input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .switch-track {
+      position: relative;
+      width: 36px;
+      height: 20px;
+      background: #CBD5E1;
+      border-radius: 999px;
+      transition: background-color 0.16s;
+      flex-shrink: 0;
+    }
+    .switch-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+      transition: transform 0.16s;
+    }
+    .switch-input:checked + .switch-track { background: var(--pu-navy); }
+    .switch-input:checked + .switch-track::after { transform: translateX(16px); }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 780px;
+      max-height: 92vh;
+      background: var(--card-white);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .modal.modal-sm { max-width: 440px; }
+
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-title { margin: 0; font-size: 15px; font-weight: 700; color: var(--pu-navy); }
+    .modal-body { padding: 16px 18px; overflow-y: auto; flex: 1; }
+    .modal-footer {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .rule-box {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: var(--bg-subtle);
+    }
+
+    .rule-box-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--pu-navy);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 6px;
+    }
+
+    .checkbox-group { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text-dark);
+      cursor: pointer;
+    }
+
+    .jafung-scroll {
+      max-height: 150px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #FFFFFF;
+      padding: 6px 8px;
+      margin-top: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+
+    .toast {
+      background: var(--pu-navy-dark);
+      color: #FFFFFF;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      border-left: 3px solid var(--pu-gold);
+      box-shadow: 0 8px 20px rgba(15, 23, 42, 0.25);
+    }
+    .toast.success { border-left-color: #22C55E; }
+    .toast.error { background: var(--red-text); border-left-color: #FECACA; }
+
+    /* =====================================================================
+       RESPONSIVE BREAKPOINTS
+       ===================================================================== */
+    @media (max-width: 1200px) {
+      .beranda-3col { grid-template-columns: 1fr 1fr; }
+      .beranda-3col > .beranda-card:last-child { grid-column: 1 / -1; }
+      .a2-filter-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 960px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .btn-hamburger { display: inline-flex; }
+      .filter-row-1 { grid-template-columns: 1fr 1fr; }
+      .filter-row-2 { grid-template-columns: 1fr 1fr; }
+      .split-layout { grid-template-columns: 1fr; }
+      .emp-list-panel { height: 380px; min-height: 320px; }
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .shortcut-grid { grid-template-columns: 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 680px) {
+      .beranda-3col { grid-template-columns: 1fr; }
+      .detail-meta-grid { grid-template-columns: 1fr 1fr; }
+      .filter-row-1, .filter-row-2, .a2-filter-grid, .rule-grid, .kpi-grid { grid-template-columns: 1fr; }
+      .content-wrapper { padding: 16px; }
+      .topbar { padding: 0 16px; }
+      .page-subtitle { display: none; }
+      .shortcut-card { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+  <input type="file" id="inputExcelFile" accept=".xlsx,.xls,.csv" style="display:none">
+
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+
+    <!-- ==================== STICKY LEFT SIDEBAR ==================== -->
+    <aside id="sidebar" class="sidebar" aria-label="Navigasi Utama">
+      <div class="sidebar-brand">
+        <div class="pu-logo-wrap">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25000 25000" style="display:block;width:100%;height:100%;">
+            <rect x="-5.27" y="5.27" width="25000" height="25000" fill="#FCB717"/>
+            <path fill="#223468" d="M-5.27 16098.87l0 8906.4 1234.81 -1.27c0.3,-470.09 72.67,-878.56 151.02,-1358.94 536.59,-3422.02 4807.04,-5863.69 8703.93,-4208.85 1802.7,765.53 3139.71,2432.12 3420.41,4221.76 79.37,506.02 31.26,859.25 45.12,1347.3l11444.71 0 0 -8274.18 -1376.08 1.42c-69,644.09 -12.16,1000.67 -277.01,1995.14 -612.37,1605.96 -2146.54,2806.04 -4123.41,2974.36 -2884.37,245.59 -5150.72,-1734.96 -5313.67,-4063.29 -63.74,-910.75 -11.8,-3334.53 -11.8,-4409.27l0 -13224.18 -10114.13 0 1.74 1682.09c1458.18,58.7 2499.44,259.38 3617.57,786.31 4446.11,2095.28 5699.69,7125.95 2813.75,10676.01 -1313.62,1615.93 -3378.29,2740.22 -5723.48,2919.5 -860.9,65.82 -3463.28,29.69 -4493.48,29.69z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Pemetaan Pelatihan</div>
+          <div class="brand-subtitle">Ditjen Prasarana Strategis</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-group">
+          <div class="nav-group-label">Menu Utama</div>
+          <button type="button" class="nav-item active" data-page="beranda">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+              <span>Beranda</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item" data-page="pegawai-ke-pelatihan">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="17" y1="11" x2="22" y2="11"/><polyline points="19 8 22 11 19 14"/></svg>
+              <span>Pegawai ke Pelatihan</span>
+            </span>
+          </button>
+          <button type="button" class="nav-item" data-page="pelatihan-ke-pegawai">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <span>Pelatihan ke Pegawai</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">Pengelolaan</div>
+          <button type="button" class="nav-item" data-page="katalog">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+              <span>Katalog Pelatihan</span>
+            </span>
+            <span class="nav-badge" id="navBadgeKatalog">0</span>
+          </button>
+          <button type="button" class="nav-item" data-page="data-pegawai">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              <span>Data Pegawai</span>
+            </span>
+            <span class="nav-badge" id="navBadgePegawai">15</span>
+          </button>
+          <button type="button" class="nav-item" data-page="catatan-data">
+            <span class="nav-item-left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+              <span>Catatan Data</span>
+            </span>
+            <span class="nav-badge gold" id="navBadgeCatatan">0</span>
+          </button>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="source-box">
+          <div class="source-box-label">Sumber Data Aktif</div>
+          <div class="source-box-name" id="sidebarSourceName">Data Simulasi</div>
+          <div class="source-box-meta tabular-nums" id="sidebarSourceMeta">15 baris termuat</div>
+          <button type="button" class="btn-sidebar-upload" id="btnSidebarUpload">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            Unggah Data Excel
+          </button>
+          <button type="button" class="btn-sidebar-reset" id="btnSidebarReset" style="display:none">Kembalikan Data Simulasi</button>
+        </div>
+        <div class="sidebar-caption">Kementerian Pekerjaan Umum RI</div>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIN CONTENT AREA ==================== -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="btn-hamburger" id="btnHamburger" aria-label="Buka menu navigasi">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div style="min-width:0">
+            <h1 class="page-title" id="topbarTitle">Beranda</h1>
+            <p class="page-subtitle" id="topbarSubtitle">Ringkasan demografi pegawai dan status katalog pelatihan</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span class="badge badge-gold" id="topbarSourceBadge">Data Simulasi (15)</span>
+          <span class="badge badge-red" id="topbarExclusionBadge" style="display:none">0 dikecualikan</span>
+        </div>
+      </header>
+
+      <main class="content-wrapper">
+        <!-- 1. BERANDA -->
+        <section id="page-beranda" class="page-section active">
+          <div class="beranda-3col">
+            <!-- KARTU 1 -->
+            <div class="beranda-card">
+              <div class="beranda-card-head">
+                <h2 class="card-title">Status Pegawai &amp; Kategori JF</h2>
+                <p class="card-subtitle">Dua dimensi dipisah — masing-masing 100%</p>
+              </div>
+              <div class="beranda-card-body" id="cardStatusKategori"></div>
+              <div class="beranda-card-footer" id="footerStatusKategori"></div>
+            </div>
+
+            <!-- KARTU 2 -->
+            <div class="beranda-card">
+              <div class="beranda-card-head">
+                <h2 class="card-title">Proporsi Jenis Jabatan</h2>
+                <p class="card-subtitle">Skala proporsional terhadap total pegawai</p>
+              </div>
+              <div class="beranda-card-body" id="cardJenisJabatan"></div>
+              <div class="beranda-card-footer">
+                <span>5 jenis jabatan</span>
+                <span>Klik baris untuk filter</span>
+              </div>
+            </div>
+
+            <!-- KARTU 3 -->
+            <div class="beranda-card">
+              <div class="beranda-card-head">
+                <h2 class="card-title">Katalog 4 Kategori Pelatihan</h2>
+                <p class="card-subtitle">Status pengisian program &amp; aksi cepat</p>
+              </div>
+              <div class="beranda-card-body" id="cardKatalogStatus"></div>
+              <div class="beranda-card-footer" id="footerKatalogStatus"></div>
+            </div>
+          </div>
+
+          <div class="shortcut-grid">
+            <div class="shortcut-card">
+              <div style="min-width:0">
+                <div class="card-title" style="color:var(--pu-navy)">Pegawai ke Pelatihan</div>
+                <div class="card-subtitle" style="margin-top:3px">Telusuri program pelatihan yang sesuai untuk tiap pegawai.</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-goto="pegawai-ke-pelatihan">Buka Pegawai ke Pelatihan</button>
+            </div>
+            <div class="shortcut-card">
+              <div style="min-width:0">
+                <div class="card-title" style="color:var(--pu-navy)">Pelatihan ke Pegawai</div>
+                <div class="card-subtitle" style="margin-top:3px">Jaring kandidat peserta per program dan ekspor ke XLSX atau CSV.</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-goto="pelatihan-ke-pegawai">Buka Pelatihan ke Pegawai</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. PEGAWAI KE PELATIHAN -->
+        <section id="page-pegawai-ke-pelatihan" class="page-section">
+          <div class="card">
+            <div class="filter-card-body">
+              <div class="filter-row-1">
+                <div>
+                  <label class="form-label" for="p2pSearch">Cari Nama / NIP</label>
+                  <input type="text" id="p2pSearch" class="form-control" placeholder="Masukkan nama atau NIP...">
+                </div>
+                <div>
+                  <label class="form-label" for="p2pUnit">Unit Kerja / Satker</label>
+                  <select id="p2pUnit" class="form-control"><option value="">Semua Unit Kerja</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="p2pProvinsi">Provinsi</label>
+                  <select id="p2pProvinsi" class="form-control"><option value="">Semua Provinsi</option></select>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-h38" id="p2pReset">Reset Filter</button>
+                </div>
+              </div>
+              <div class="filter-row-2">
+                <div>
+                  <label class="form-label" for="p2pStatus">Status Pegawai</label>
+                  <select id="p2pStatus" class="form-control"><option value="">Semua Status</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="p2pJenisJabatan">Jenis Jabatan</label>
+                  <select id="p2pJenisJabatan" class="form-control"><option value="">Semua Jenis Jabatan</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="p2pKategori">Kategori JF</label>
+                  <select id="p2pKategori" class="form-control"><option value="">Semua Kategori JF</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="p2pJafung">Kelompok Jafung</label>
+                  <select id="p2pJafung" class="form-control"><option value="">Semua Kelompok Jafung</option></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-layout">
+            <div class="card emp-list-panel">
+              <div class="card-header">
+                <h2 class="card-title">Daftar Pegawai</h2>
+                <span class="badge tabular-nums" id="p2pCountBadge">0</span>
+              </div>
+              <div class="emp-list-scroll" id="p2pEmpList"></div>
+            </div>
+            <div id="p2pDetailContainer"></div>
+          </div>
+        </section>
+
+        <!-- 3. PELATIHAN KE PEGAWAI -->
+        <section id="page-pelatihan-ke-pegawai" class="page-section">
+          <div class="card" style="margin-bottom:16px">
+            <div class="filter-card-body">
+              <div class="a2-filter-grid">
+                <div>
+                  <label class="form-label" for="t2pSelectProgram">Program Pelatihan</label>
+                  <select id="t2pSelectProgram" class="form-control"></select>
+                </div>
+                <div>
+                  <label class="form-label" for="t2pUnit">Unit Kerja / Satker</label>
+                  <select id="t2pUnit" class="form-control"><option value="">Semua Unit Kerja</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="t2pProvinsi">Provinsi</label>
+                  <select id="t2pProvinsi" class="form-control"><option value="">Semua Provinsi</option></select>
+                </div>
+                <button type="button" class="btn btn-primary btn-h38" id="t2pExportXlsx">Ekspor XLSX</button>
+                <button type="button" class="btn btn-h38" id="t2pExportCsv">Ekspor CSV</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="t2pEmptyBox" class="card" style="display:none">
+            <div class="card-body">
+              <div class="empty-state">
+                <div class="empty-state-title">Katalog pelatihan masih kosong.</div>
+                <div style="margin:6px 0 14px">Tambahkan program pelatihan terlebih dahulu untuk menjaring daftar kandidat peserta.</div>
+                <button type="button" class="btn btn-primary btn-sm" id="t2pBtnAdd">+ Tambah Program Pelatihan</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="t2pWorkspace">
+            <div class="kpi-grid" id="t2pKpis"></div>
+
+            <div class="grid-2" style="margin-bottom:16px">
+              <div class="card">
+                <div class="card-header"><h2 class="card-title">Top 5 Unit Kerja / Satker</h2></div>
+                <div class="card-body" id="t2pTopUnits"></div>
+              </div>
+              <div class="card">
+                <div class="card-header"><h2 class="card-title">Top 5 Provinsi</h2></div>
+                <div class="card-body" id="t2pTopProvs"></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <h2 class="card-title">Daftar Kandidat Peserta</h2>
+                <input type="text" id="t2pSearch" class="form-control" placeholder="Cari nama atau NIP kandidat..." style="width:260px;height:34px">
+              </div>
+              <div id="t2pTableContainer"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. KATALOG PELATIHAN -->
+        <section id="page-katalog" class="page-section">
+          <div class="card" style="margin-bottom:14px">
+            <div class="card-body" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div class="pill-row" id="katalogFilterPills"></div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnKatalogAdd">+ Tambah Program Pelatihan</button>
+            </div>
+          </div>
+          <div id="katalogListContainer"></div>
+        </section>
+
+        <!-- 5. DATA PEGAWAI -->
+        <section id="page-data-pegawai" class="page-section">
+          <div class="card" style="margin-bottom:16px">
+            <div class="filter-card-body">
+              <div class="filter-row-1">
+                <div>
+                  <label class="form-label" for="dpSearch">Cari Nama / NIP</label>
+                  <input type="text" id="dpSearch" class="form-control" placeholder="Masukkan nama atau NIP...">
+                </div>
+                <div>
+                  <label class="form-label" for="dpUnit">Unit Kerja / Satker</label>
+                  <select id="dpUnit" class="form-control"><option value="">Semua Unit Kerja</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="dpProvinsi">Provinsi</label>
+                  <select id="dpProvinsi" class="form-control"><option value="">Semua Provinsi</option></select>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-h38" id="dpReset">Reset Filter</button>
+                </div>
+              </div>
+              <div class="filter-row-2">
+                <div>
+                  <label class="form-label" for="dpStatus">Status Pegawai</label>
+                  <select id="dpStatus" class="form-control"><option value="">Semua Status</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="dpJenisJabatan">Jenis Jabatan</label>
+                  <select id="dpJenisJabatan" class="form-control"><option value="">Semua Jenis Jabatan</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="dpKategori">Kategori JF</label>
+                  <select id="dpKategori" class="form-control"><option value="">Semua Kategori JF</option></select>
+                </div>
+                <div>
+                  <label class="form-label" for="dpJafung">Kelompok Jafung</label>
+                  <select id="dpJafung" class="form-control"><option value="">Semua Kelompok Jafung</option></select>
+                </div>
+              </div>
+            </div>
+            <div id="dpActiveChips" class="active-chips-bar"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">Tabel Data Pegawai</h2>
+                <p class="card-subtitle tabular-nums" id="dpSubtitleCount">0 pegawai ditampilkan</p>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button type="button" class="btn btn-primary btn-sm" id="dpExportXlsx">Ekspor XLSX</button>
+                <button type="button" class="btn btn-sm" id="dpExportCsv">Ekspor CSV</button>
+              </div>
+            </div>
+            <div id="dpTableContainer"></div>
+          </div>
+        </section>
+
+        <!-- 6. CATATAN DATA -->
+        <section id="page-catatan-data" class="page-section">
+          <div class="card" style="margin-bottom:14px">
+            <div class="card-body" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+              <div>
+                <div style="font-size:14px;font-weight:700;color:var(--pu-navy)" id="catatanSummaryText">0 baris unik ditandai · 0 baris dikecualikan sementara</div>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Mengubah status pengecualian hanya memengaruhi tampilan dan perhitungan pemetaan sementara tanpa mengubah berkas sumber Excel.</div>
+              </div>
+              <button type="button" class="btn btn-sm" id="btnResetExclusions">Reset Semua Pengecualian</button>
+            </div>
+          </div>
+
+          <div class="issue-grid" id="issueCardsContainer"></div>
+
+          <div class="card" id="issueRowsCard" style="display:none">
+            <div class="card-header">
+              <h2 class="card-title" id="issueRowsTitle">Daftar Baris Terdampak</h2>
+              <button type="button" class="btn btn-sm" id="btnCloseIssueRows">Tutup</button>
+            </div>
+            <div id="issueRowsTable"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL TAMBAH / UBAH PROGRAM ==================== -->
+  <div id="trainingModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 class="modal-title" id="modalTitle">Tambah Program Pelatihan</h2>
+        <button type="button" class="btn btn-sm" id="btnCloseModal">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="mId">
+        <div class="rule-grid" style="margin-bottom:12px">
+          <div>
+            <label class="form-label" for="mKategori">Kategori *</label>
+            <select id="mKategori" class="form-control"></select>
+          </div>
+          <div>
+            <label class="form-label" for="mMetode">Metode (Opsional)</label>
+            <select id="mMetode" class="form-control">
+              <option value="">—</option>
+              <option value="Distance Learning">Distance Learning</option>
+              <option value="eLearning">eLearning</option>
+              <option value="Blended Learning">Blended Learning</option>
+              <option value="Klasikal">Klasikal</option>
+            </select>
+          </div>
+          <div style="grid-column:1 / -1">
+            <label class="form-label" for="mNama">Nama Program *</label>
+            <input type="text" id="mNama" class="form-control" placeholder="Contoh: Pengelolaan Keuangan APBN">
+          </div>
+          <div>
+            <label class="form-label" for="mJp">Jumlah JP (Opsional)</label>
+            <input type="number" id="mJp" class="form-control" min="1" step="1" placeholder="Contoh: 24">
+          </div>
+          <div>
+            <label class="form-label" for="mCatatan">Catatan (Opsional)</label>
+            <input type="text" id="mCatatan" class="form-control" placeholder="Keterangan singkat program">
+          </div>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px">
+            <span style="font-size:13px;font-weight:700;color:var(--pu-navy)">Aturan Kriteria Pencocokan (kosong = semua pegawai)</span>
+            <button type="button" class="btn btn-sm" id="btnResetModalRules">Kosongkan Kriteria</button>
+          </div>
+          <div class="rule-grid">
+            <div class="rule-box">
+              <div class="rule-box-title">Status Pegawai</div>
+              <div class="checkbox-group" id="mRuleStatus"></div>
+            </div>
+            <div class="rule-box">
+              <div class="rule-box-title">Eselon</div>
+              <div class="checkbox-group" id="mRuleEselon"></div>
+            </div>
+            <div class="rule-box">
+              <div class="rule-box-title">Jenis Jabatan</div>
+              <div class="checkbox-group" id="mRuleJenisJabatan"></div>
+            </div>
+            <div class="rule-box">
+              <div class="rule-box-title">Kategori</div>
+              <div class="checkbox-group" id="mRuleKategori"></div>
+            </div>
+            <div class="rule-box">
+              <div class="rule-box-title">Bidang Studi</div>
+              <div class="checkbox-group" id="mRuleBidang"></div>
+            </div>
+            <div class="rule-box">
+              <div class="rule-box-title">Teknik PS</div>
+              <div class="checkbox-group" id="mRuleTeknik"></div>
+            </div>
+            <div class="rule-box" style="grid-column:1 / -1">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div class="rule-box-title" style="margin:0">Kelompok Jafung</div>
+                <span class="badge tabular-nums" id="mJafungCount">0 dipilih</span>
+              </div>
+              <input type="text" id="mJafungSearch" class="form-control" placeholder="Cari kelompok jafung..." style="margin-top:6px;height:32px;font-size:12px">
+              <div class="jafung-scroll" id="mRuleJafung"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <div id="mLivePreview" class="badge badge-navy-soft tabular-nums" style="padding:5px 10px;font-size:12px">Menjaring 0 dari 0 pegawai</div>
+        <div style="display:flex;gap:8px">
+          <button type="button" class="btn" id="btnCancelModal">Batal</button>
+          <button type="button" class="btn btn-primary" id="btnSaveTraining">Simpan Program</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL KONFIRMASI HAPUS ==================== -->
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 class="modal-title" id="confirmTitle">Konfirmasi Penghapusan</h2>
+      </div>
+      <div class="modal-body" id="confirmBody" style="font-size:13px;color:var(--text-sub)"></div>
+      <div class="modal-footer" style="justify-content:flex-end">
+        <button type="button" class="btn" id="btnConfirmCancel">Batal</button>
+        <button type="button" class="btn btn-danger" id="btnConfirmOk">Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script>
+    'use strict';
+
+    // =====================================================================
+    // 1. KONFIGURASI & KONSTANTA
+    // =====================================================================
+    const STORAGE_KEYS = {
+      catalog: 'djps_katalog_pelatihan_v3',
+      exclusions: 'djps_catatan_exclusions_v3'
+    };
+
+    const EXPECTED_COLUMNS = [
+      'NAMA LENGKAP', 'NIP', 'STATUS PEGAWAI', 'GOLONGAN', 'DESKRIPSI GOLONGAN',
+      'NAMA JABATAN', 'UNIT ORGANISASI', 'UNIT KERJA / SATUAN KERJA', 'ESELON', 'MKG',
+      'BIDANG STUDI', 'JURUSAN', 'KELOMPOK JAFUNG', 'KELAS JABATAN', 'JENIS KELAMIN',
+      'URUTAN UNKER / SATKER PS', 'PROVINSI', 'TEKNIK PS', 'JENIS JABATAN', 'KATEGORI'
+    ];
+
+    const KATEGORI_PELATIHAN = [
+      'Manajemen Umum',
+      'Manajemen Konstruksi',
+      'Kepemimpinan',
+      'Fungsional'
+    ];
+
+    const KATEGORI_JF_DEFS = [
+      { key: 'JF BIDANG PU', label: 'JF Bidang PU' },
+      { key: 'BUKAN JF', label: 'Bukan JF' },
+      { key: 'JF BIDANG NON PU', label: 'JF Bidang Non PU' }
+    ];
+
+    const JENIS_JABATAN_DEFS = [
+      { key: 'JABATAN FUNGSIONAL', label: 'Fungsional' },
+      { key: 'JABATAN PELAKSANA', label: 'Pelaksana' },
+      { key: 'JABATAN PERBENDAHARAAN', label: 'Perbendaharaan' },
+      { key: 'JABATAN STRUKTURAL', label: 'Struktural' },
+      { key: 'JABATAN LAINNYA', label: 'Lainnya' }
+    ];
+
+    const ISSUE_DEFS = [
+      { id: 'golongan_kosong', label: 'Golongan / Deskripsi Golongan kosong', desc: 'Kolom GOLONGAN kosong atau DESKRIPSI GOLONGAN kosong / bernilai "-".' },
+      { id: 'bidang_kosong', label: 'Bidang Studi kosong', desc: 'Kolom BIDANG STUDI belum terisi (termasuk jurusan SAINS AKTUARIA atau kosong keduanya).' },
+      { id: 'eselon_non_struktural', label: 'Eselon tidak sesuai Jenis Jabatan', desc: 'Kolom ESELON terisi pada pegawai selain JABATAN STRUKTURAL.' },
+      { id: 'perumahan_non_pu', label: 'Penata Kelola Perumahan di JF Bidang Non PU', desc: 'Kelompok jafung Penata Kelola Perumahan tercatat pada KATEGORI JF BIDANG NON PU.' },
+      { id: 'mismatch_bidang_teknik', label: 'Ketidaksesuaian Bidang Studi vs Teknik PS', desc: 'Kombinasi Teknik/tidak, Non Teknik/ya, atau Bidang Studi kosong/ya.' }
+    ];
+
+    const PAGE_META = {
+      'beranda': { title: 'Beranda', subtitle: 'Ringkasan demografi pegawai dan status katalog pelatihan' },
+      'pegawai-ke-pelatihan': { title: 'Pegawai ke Pelatihan', subtitle: 'Telusuri program pelatihan yang sesuai untuk tiap pegawai' },
+      'pelatihan-ke-pegawai': { title: 'Pelatihan ke Pegawai', subtitle: 'Jaring kandidat peserta dan ekspor ke XLSX atau CSV' },
+      'katalog': { title: 'Katalog Pelatihan', subtitle: 'Kelola program pelatihan pada 4 kategori utama' },
+      'data-pegawai': { title: 'Data Pegawai', subtitle: 'Telusuri, filter, dan ekspor seluruh data pegawai' },
+      'catatan-data': { title: 'Catatan Data', subtitle: 'Tinjau isu kualitas data dan atur pengecualian sementara' }
+    };
+
+    // =====================================================================
+    // 2. DATA SIMULASI FIKTIF (15 BARIS)
+    // =====================================================================
+    const SIMULATION_ROWS = [
+      { 'NAMA LENGKAP': 'Budi Santoso', 'NIP': '198001012005011001', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'IV/c', 'DESKRIPSI GOLONGAN': 'Pembina Utama Muda', 'NAMA JABATAN': 'Kepala Direktorat Prasarana', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Direktorat Infrastruktur Dukungan Pendidikan', 'ESELON': 'II.a', 'MKG': '21 tahun 00 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK SIPIL', 'KELOMPOK JAFUNG': '', 'KELAS JABATAN': 15, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 2, 'PROVINSI': 'DKI Jakarta', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN STRUKTURAL', 'KATEGORI': 'BUKAN JF' },
+      { 'NAMA LENGKAP': 'Siti Rahmawati', 'NIP': '198305122008122002', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'IV/a', 'DESKRIPSI GOLONGAN': 'Pembina', 'NAMA JABATAN': 'Kepala Subdirektorat Pengawasan', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Direktorat Kepatuhan Intern', 'ESELON': 'III.a', 'MKG': '17 tahun 04 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK SIPIL', 'KELOMPOK JAFUNG': '', 'KELAS JABATAN': 13, 'JENIS KELAMIN': 'Perempuan', 'URUTAN UNKER / SATKER PS': 5, 'PROVINSI': 'DKI Jakarta', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN PERBENDAHARAAN', 'KATEGORI': 'BUKAN JF' },
+      { 'NAMA LENGKAP': 'Andi Wijaya', 'NIP': '198907142015031003', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': '', 'DESKRIPSI GOLONGAN': '', 'NAMA JABATAN': 'Kepala Subbagian Tata Usaha', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Direktorat Kepatuhan Intern', 'ESELON': 'IV.a', 'MKG': '10 tahun 02 bulan', 'BIDANG STUDI': '', 'JURUSAN': '', 'KELOMPOK JAFUNG': '', 'KELAS JABATAN': 9, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 5, 'PROVINSI': 'DKI Jakarta', 'TEKNIK PS': 'tidak', 'JENIS JABATAN': 'JABATAN STRUKTURAL', 'KATEGORI': 'BUKAN JF' },
+      { 'NAMA LENGKAP': 'Rina Kartika', 'NIP': '198602202010122004', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/d', 'DESKRIPSI GOLONGAN': 'Penata Tingkat I', 'NAMA JABATAN': 'Pengelola Pengadaan Barang/Jasa Ahli Muda', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Sekretariat Direktorat Jenderal Prasarana Strategis', 'ESELON': '', 'MKG': '15 tahun 00 bulan', 'BIDANG STUDI': 'Non Teknik', 'JURUSAN': 'MANAJEMEN', 'KELOMPOK JAFUNG': 'PENGELOLA PENGADAAN BARANG/JASA', 'KELAS JABATAN': 10, 'JENIS KELAMIN': 'Perempuan', 'URUTAN UNKER / SATKER PS': 1, 'PROVINSI': 'DKI Jakarta', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN PERBENDAHARAAN', 'KATEGORI': 'JF BIDANG PU' },
+      { 'NAMA LENGKAP': 'Darmawan Putra', 'NIP': '199104112018021005', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/b', 'DESKRIPSI GOLONGAN': 'Penata Muda Tingkat I', 'NAMA JABATAN': 'Penata Kelola BGKP Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Jawa Barat', 'ESELON': '', 'MKG': '08 tahun 01 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'ARSITEKTUR', 'KELOMPOK JAFUNG': 'PENATA KELOLA BANGUNAN GEDUNG DAN KAWASAN PERMUKIMAN', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 15, 'PROVINSI': 'Jawa Barat', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG PU' },
+      { 'NAMA LENGKAP': 'Rizky Pratama', 'NIP': '199209052019031006', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/b', 'DESKRIPSI GOLONGAN': 'Penata Muda Tingkat I', 'NAMA JABATAN': 'Penata Kelola Perumahan Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Sulawesi Selatan', 'ESELON': '', 'MKG': '07 tahun 00 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK SIPIL', 'KELOMPOK JAFUNG': 'PENATA KELOLA PERUMAHAN', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 28, 'PROVINSI': 'Sulawesi Selatan', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG NON PU' },
+      { 'NAMA LENGKAP': 'Nadia Putri', 'NIP': '199603182025012007', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/a', 'DESKRIPSI GOLONGAN': 'Penata Muda', 'NAMA JABATAN': 'Analis Pengelolaan Keuangan APBN Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Jawa Tengah', 'ESELON': '', 'MKG': '01 tahun 04 bulan', 'BIDANG STUDI': '', 'JURUSAN': 'SAINS AKTUARIA', 'KELOMPOK JAFUNG': 'ANALIS PENGELOLAAN KEUANGAN APBN', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Perempuan', 'URUTAN UNKER / SATKER PS': 16, 'PROVINSI': 'Jawa Tengah', 'TEKNIK PS': 'tidak', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG NON PU' },
+      { 'NAMA LENGKAP': 'Agus Salim', 'NIP': '199408222020121008', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/b', 'DESKRIPSI GOLONGAN': 'Penata Muda Tingkat I', 'NAMA JABATAN': 'Penata Kelola BGKP Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Sumatera Utara', 'ESELON': '', 'MKG': '05 tahun 06 bulan', 'BIDANG STUDI': '', 'JURUSAN': '', 'KELOMPOK JAFUNG': 'PENATA KELOLA BANGUNAN GEDUNG DAN KAWASAN PERMUKIMAN', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 7, 'PROVINSI': 'Sumatera Utara', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG PU' },
+      { 'NAMA LENGKAP': 'Dr. Yoga Mahendra', 'NIP': '198811112014021009', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/c', 'DESKRIPSI GOLONGAN': 'Penata', 'NAMA JABATAN': 'Karyasiswa Master dan Doktoral', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Sekretariat Direktorat Jenderal Prasarana Strategis', 'ESELON': '', 'MKG': '12 tahun 00 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK SIPIL', 'KELOMPOK JAFUNG': '', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 1, 'PROVINSI': 'DKI Jakarta', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN LAINNYA', 'KATEGORI': 'BUKAN JF' },
+      { 'NAMA LENGKAP': 'Surya Dharma', 'NIP': '199305092019031010', 'STATUS PEGAWAI': 'PNS', 'GOLONGAN': 'III/a', 'DESKRIPSI GOLONGAN': 'Penata Muda', 'NAMA JABATAN': 'Penata Kelola Penyehatan Lingkungan Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Jawa Timur', 'ESELON': '', 'MKG': '06 tahun 03 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK LINGKUNGAN', 'KELOMPOK JAFUNG': 'PENATA KELOLA PENYEHATAN LINGKUNGAN', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 18, 'PROVINSI': 'Jawa Timur', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG PU' },
+      { 'NAMA LENGKAP': 'Hendra Kurniawan', 'NIP': '198506012025211011', 'STATUS PEGAWAI': 'PPPK', 'GOLONGAN': 'III', 'DESKRIPSI GOLONGAN': '', 'NAMA JABATAN': 'Pengelola Umum Operasional', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Bali', 'ESELON': '', 'MKG': '01 tahun 00 bulan', 'BIDANG STUDI': 'Non Teknik', 'JURUSAN': 'IPS', 'KELOMPOK JAFUNG': '', 'KELAS JABATAN': 1, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 22, 'PROVINSI': 'Bali', 'TEKNIK PS': 'tidak', 'JENIS JABATAN': 'JABATAN PELAKSANA', 'KATEGORI': 'BUKAN JF' },
+      { 'NAMA LENGKAP': 'Dewi Lestari', 'NIP': '199010152025212012', 'STATUS PEGAWAI': 'PPPK', 'GOLONGAN': 'IX', 'DESKRIPSI GOLONGAN': 'Ahli Pertama', 'NAMA JABATAN': 'Arsiparis Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Jawa Timur', 'ESELON': '', 'MKG': '01 tahun 00 bulan', 'BIDANG STUDI': 'Non Teknik', 'JURUSAN': 'ILMU PERPUSTAKAAN', 'KELOMPOK JAFUNG': 'ARSIPARIS', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Perempuan', 'URUTAN UNKER / SATKER PS': 18, 'PROVINSI': 'Jawa Timur', 'TEKNIK PS': 'tidak', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG NON PU' },
+      { 'NAMA LENGKAP': 'Fajar Nugroho', 'NIP': '199502282024211013', 'STATUS PEGAWAI': 'PPPK', 'GOLONGAN': 'V', 'DESKRIPSI GOLONGAN': 'Terampil', 'NAMA JABATAN': 'Pranata Komputer Terampil', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Sekretariat Direktorat Jenderal Prasarana Strategis', 'ESELON': '', 'MKG': '02 tahun 00 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK LISTRIK', 'KELOMPOK JAFUNG': 'PRANATA KOMPUTER', 'KELAS JABATAN': 6, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 1, 'PROVINSI': 'DKI Jakarta', 'TEKNIK PS': 'tidak', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG NON PU' },
+      { 'NAMA LENGKAP': 'Larasati Dewi', 'NIP': '199412032024212014', 'STATUS PEGAWAI': 'PPPK', 'GOLONGAN': 'IX', 'DESKRIPSI GOLONGAN': 'Ahli Pertama', 'NAMA JABATAN': 'Penata Kelola BGKP Ahli Pertama', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Jawa Barat', 'ESELON': '', 'MKG': '02 tahun 00 bulan', 'BIDANG STUDI': 'Teknik', 'JURUSAN': 'TEKNIK SIPIL', 'KELOMPOK JAFUNG': 'PENATA KELOLA BANGUNAN GEDUNG DAN KAWASAN PERMUKIMAN', 'KELAS JABATAN': 8, 'JENIS KELAMIN': 'Perempuan', 'URUTAN UNKER / SATKER PS': 15, 'PROVINSI': 'Jawa Barat', 'TEKNIK PS': 'ya', 'JENIS JABATAN': 'JABATAN FUNGSIONAL', 'KATEGORI': 'JF BIDANG PU' },
+      { 'NAMA LENGKAP': 'Bagas Setiawan', 'NIP': '199704192025211015', 'STATUS PEGAWAI': 'PPPK', 'GOLONGAN': 'VII', 'DESKRIPSI GOLONGAN': 'Terampil', 'NAMA JABATAN': 'Pengolah Data dan Informasi', 'UNIT ORGANISASI': 'Ditjen Prasarana Strategis', 'UNIT KERJA / SATUAN KERJA': 'Satker Pelaksanaan Prasarana Strategis Jawa Tengah', 'ESELON': '', 'MKG': '01 tahun 00 bulan', 'BIDANG STUDI': 'Non Teknik', 'JURUSAN': 'MANAJEMEN INFORMATIKA', 'KELOMPOK JAFUNG': '', 'KELAS JABATAN': 6, 'JENIS KELAMIN': 'Laki-laki', 'URUTAN UNKER / SATKER PS': 16, 'PROVINSI': 'Jawa Tengah', 'TEKNIK PS': 'tidak', 'JENIS JABATAN': 'JABATAN PELAKSANA', 'KATEGORI': 'BUKAN JF' }
+    ];
+
+    // =====================================================================
+    // 3. UTILITAS & FORMATTER
+    // =====================================================================
+    function cleanStr(v) {
+      if (v === null || v === undefined) return '';
+      return String(v).replace(/\s+/g, ' ').trim();
+    }
+
+    function escapeHtml(v) {
+      if (v === null || v === undefined) return '';
+      return String(v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatInt(n) {
+      return Number(n || 0).toLocaleString('id-ID');
+    }
+
+    function formatPct(part, total, decimals = 1) {
+      if (!total) return '0,0%';
+      const val = (part / total) * 100;
+      return val.toLocaleString('id-ID', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + '%';
+    }
+
+    function formatNip(val) {
+      if (val === null || val === undefined) return '';
+      if (typeof val === 'number') {
+        return Number.isInteger(val) ? val.toFixed(0) : String(val).replace(/\.0$/, '');
+      }
+      return String(val).replace(/\.0$/, '').trim();
+    }
+
+    // =====================================================================
+    // 4. DETEKSI ISU DATA & MESIN ATURAN
+    // =====================================================================
+    function detectIssues(row) {
+      const issues = [];
+      const gol = cleanStr(row['GOLONGAN']);
+      const deskGol = cleanStr(row['DESKRIPSI GOLONGAN']);
+      const bidang = cleanStr(row['BIDANG STUDI']);
+      const eselon = cleanStr(row['ESELON']);
+      const jenisJab = cleanStr(row['JENIS JABATAN']).toUpperCase();
+      const jafung = cleanStr(row['KELOMPOK JAFUNG']).toUpperCase();
+      const kategori = cleanStr(row['KATEGORI']).toUpperCase();
+      const teknikPs = cleanStr(row['TEKNIK PS']).toLowerCase();
+
+      if (!gol || !deskGol || deskGol === '-') issues.push('golongan_kosong');
+      if (!bidang) issues.push('bidang_kosong');
+      if (eselon && jenisJab !== 'JABATAN STRUKTURAL') issues.push('eselon_non_struktural');
+      if (jafung === 'PENATA KELOLA PERUMAHAN' && kategori === 'JF BIDANG NON PU') issues.push('perumahan_non_pu');
+      if (
+        (bidang.toLowerCase() === 'teknik' && teknikPs === 'tidak') ||
+        (bidang.toLowerCase() === 'non teknik' && teknikPs === 'ya') ||
+        (!bidang && teknikPs === 'ya')
+      ) {
+        issues.push('mismatch_bidang_teknik');
+      }
+      return issues;
+    }
+
+    const RULE_LABELS = {
+      statusPegawai: 'Status',
+      eselon: 'Eselon',
+      jenisJabatan: 'Jenis Jabatan',
+      kategori: 'Kategori',
+      bidangStudi: 'Bidang Studi',
+      teknikPs: 'Teknik PS',
+      kelompokJafung: 'Kelompok Jafung'
+    };
+
+    function getEmpFieldValue(emp, ruleKey) {
+      if (ruleKey === 'statusPegawai') return cleanStr(emp['STATUS PEGAWAI']).toUpperCase();
+      if (ruleKey === 'eselon') return cleanStr(emp['ESELON']) || '(Kosong)';
+      if (ruleKey === 'jenisJabatan') return cleanStr(emp['JENIS JABATAN']).toUpperCase();
+      if (ruleKey === 'kategori') return cleanStr(emp['KATEGORI']).toUpperCase();
+      if (ruleKey === 'bidangStudi') return cleanStr(emp['BIDANG STUDI']) || '(Kosong)';
+      if (ruleKey === 'teknikPs') return cleanStr(emp['TEKNIK PS']).toLowerCase();
+      if (ruleKey === 'kelompokJafung') return cleanStr(emp['KELOMPOK JAFUNG']).toUpperCase();
+      return '';
+    }
+
+    function evaluateMatch(emp, program) {
+      const r = program.rules || {};
+      const reasons = [];
+      for (const key of Object.keys(RULE_LABELS)) {
+        const allowed = r[key];
+        if (!Array.isArray(allowed) || allowed.length === 0) continue;
+        const val = getEmpFieldValue(emp, key);
+        const ok = allowed.some(a => {
+          if (key === 'teknikPs') return val === String(a).toLowerCase();
+          if (key === 'eselon' || key === 'bidangStudi') return val === String(a);
+          return val === String(a).toUpperCase();
+        });
+        if (!ok) return { matched: false, reasons: [] };
+        reasons.push(`${RULE_LABELS[key]}: ${val}`);
+      }
+      if (reasons.length === 0) reasons.push('Semua Pegawai');
+      return { matched: true, reasons };
+    }
+
+    function getMatchedPrograms(emp) {
+      const out = [];
+      state.catalog.forEach(p => {
+        const ev = evaluateMatch(emp, p);
+        if (ev.matched) out.push({ program: p, reasons: ev.reasons });
+      });
+      return out;
+    }
+
+    function getRuleChips(program) {
+      const r = program.rules || {};
+      const chips = [];
+      Object.keys(RULE_LABELS).forEach(key => {
+        const arr = r[key];
+        if (Array.isArray(arr) && arr.length > 0) {
+          chips.push(`${RULE_LABELS[key]}: ${arr.length <= 2 ? arr.join(' / ') : arr.length + ' nilai'}`);
+        }
+      });
+      if (!chips.length) chips.push('Semua Pegawai');
+      return chips;
+    }
+
+    // =====================================================================
+    // 5. STATE & STORAGE
+    // =====================================================================
+    function loadStorage(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    const state = {
+      activePage: 'beranda',
+      source: { type: 'simulation', fileName: 'Data Simulasi' },
+      employees: [],
+      catalog: loadStorage(STORAGE_KEYS.catalog, []),
+      exclusions: loadStorage(STORAGE_KEYS.exclusions, {}),
+      beranda: { jabMode: 'status' },
+      p2p: { selectedNip: '', limit: 100 },
+      t2p: { programId: '', page: 1, pageSize: 25 },
+      katalog: { filterKat: '' },
+      dp: { page: 1, pageSize: 25 },
+      catatan: { viewIssueId: '' },
+      confirmCallback: null
+    };
+
+    function saveCatalog() {
+      try { localStorage.setItem(STORAGE_KEYS.catalog, JSON.stringify(state.catalog)); } catch (e) {}
+    }
+
+    function saveExclusions() {
+      try { localStorage.setItem(STORAGE_KEYS.exclusions, JSON.stringify(state.exclusions)); } catch (e) {}
+    }
+
+    function hydrateEmployees(rawRows) {
+      return rawRows.map((raw, idx) => {
+        const obj = { _rowIndex: idx + 1 };
+        EXPECTED_COLUMNS.forEach(c => { obj[c] = ''; });
+        Object.keys(raw).forEach(k => {
+          let nk = cleanStr(k).toUpperCase();
+          if (nk === 'PROPINSI2') nk = 'PROVINSI';
+          if (nk === 'JENIS JABATAN2') nk = 'JENIS JABATAN';
+          if (nk === 'NIP') obj[nk] = formatNip(raw[k]);
+          else if (nk === 'DESKRIPSI GOLONGAN') {
+            const v = cleanStr(raw[k]);
+            obj[nk] = v === '-' ? '' : v;
+          } else {
+            obj[nk] = typeof raw[k] === 'string' ? cleanStr(raw[k]) : raw[k];
+          }
+        });
+        obj._issues = detectIssues(obj);
+        return obj;
+      });
+    }
+
+    function isExcluded(emp) {
+      return (emp._issues || []).some(id => Boolean(state.exclusions[id]));
+    }
+
+    function getActiveEmployees() {
+      return state.employees.filter(e => !isExcluded(e));
+    }
+
+    function uniqueValues(col) {
+      const set = new Set();
+      state.employees.forEach(e => {
+        const v = cleanStr(e[col]);
+        if (v) set.add(v);
+      });
+      return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
+    }
+
+    // =====================================================================
+    // 6. EXCEL & CSV I/O
+    // =====================================================================
+    function handleExcelUpload(file) {
+      if (!file) return;
+      if (typeof XLSX === 'undefined') {
+        showToast('Pustaka SheetJS tidak tersedia. Periksa koneksi internet Anda.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', cellText: true, cellDates: false });
+          const sheetName = wb.SheetNames.includes('Terpilih') ? 'Terpilih' : wb.SheetNames[0];
+          const raw = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: '', raw: false });
+          if (!raw.length) throw new Error('Lembar kerja tidak berisi data.');
+          const headers = Object.keys(raw[0]).map(h => cleanStr(h).toUpperCase());
+          const required = ['NAMA LENGKAP', 'NIP', 'STATUS PEGAWAI'];
+          const missing = required.filter(c => !headers.includes(c));
+          if (missing.length) throw new Error('Kolom wajib tidak ditemukan: ' + missing.join(', '));
+
+          state.employees = hydrateEmployees(raw);
+          state.source = { type: 'file', fileName: file.name };
+          state.p2p.selectedNip = state.employees[0]['NIP'];
+          state.p2p.limit = 100;
+          state.t2p.page = 1;
+          state.dp.page = 1;
+          populateAllFilterDropdowns();
+          renderAll();
+          showToast(`Berhasil memuat ${formatInt(state.employees.length)} baris dari ${file.name}.`, 'success');
+        } catch (err) {
+          showToast('Gagal membaca berkas: ' + err.message, 'error');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportRowsXlsx(rows, fileName, sheetName) {
+      if (!rows.length) {
+        showToast('Tidak ada data untuk diekspor.', 'error');
+        return;
+      }
+      if (typeof XLSX === 'undefined') {
+        exportRowsCsv(rows, fileName.replace(/\.xlsx$/i, '.csv'));
+        return;
+      }
+      const aoa = [EXPECTED_COLUMNS];
+      rows.forEach(r => aoa.push(EXPECTED_COLUMNS.map(c => r[c] !== null && r[c] !== undefined ? String(r[c]) : '')));
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      const nipIdx = EXPECTED_COLUMNS.indexOf('NIP');
+      if (nipIdx >= 0) {
+        for (let i = 1; i <= rows.length; i++) {
+          const addr = XLSX.utils.encode_cell({ r: i, c: nipIdx });
+          if (ws[addr]) { ws[addr].t = 's'; ws[addr].z = '@'; }
+        }
+      }
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, sheetName || 'Data');
+      XLSX.writeFile(wb, fileName);
+      showToast(`Berkas ${fileName} berhasil diunduh (${formatInt(rows.length)} baris).`, 'success');
+    }
+
+    function exportRowsCsv(rows, fileName) {
+      if (!rows.length) {
+        showToast('Tidak ada data untuk diekspor.', 'error');
+        return;
+      }
+      const esc = v => {
+        const s = v === null || v === undefined ? '' : String(v);
+        return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+      const lines = [EXPECTED_COLUMNS.map(esc).join(',')];
+      rows.forEach(r => lines.push(EXPECTED_COLUMNS.map(c => esc(r[c])).join(',')));
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Berkas ${fileName} berhasil diunduh.`, 'success');
+    }
+
+    // =====================================================================
+    // 7. NAVIGASI, NOTIFIKASI, DAN FILTER DROPDOWN
+    // =====================================================================
+    function showToast(msg, type) {
+      const wrap = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'toast' + (type === 'success' ? ' success' : type === 'error' ? ' error' : '');
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function openConfirm(text, cb) {
+      document.getElementById('confirmBody').textContent = text;
+      state.confirmCallback = cb;
+      document.getElementById('confirmModal').classList.add('open');
+    }
+
+    function closeConfirm() {
+      document.getElementById('confirmModal').classList.remove('open');
+      state.confirmCallback = null;
+    }
+
+    function populateAllFilterDropdowns() {
+      const fill = (id, label, items) => {
+        const el = document.getElementById(id);
+        const cur = el.value;
+        el.innerHTML = `<option value="">${label}</option>` +
+          items.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        if (items.includes(cur)) el.value = cur;
+      };
+      const units = uniqueValues('UNIT KERJA / SATUAN KERJA');
+      const provs = uniqueValues('PROVINSI');
+      const statuses = uniqueValues('STATUS PEGAWAI');
+      const jabs = uniqueValues('JENIS JABATAN');
+      const kats = uniqueValues('KATEGORI');
+      const jafungs = uniqueValues('KELOMPOK JAFUNG');
+
+      fill('p2pUnit', 'Semua Unit Kerja', units);
+      fill('p2pProvinsi', 'Semua Provinsi', provs);
+      fill('p2pStatus', 'Semua Status', statuses);
+      fill('p2pJenisJabatan', 'Semua Jenis Jabatan', jabs);
+      fill('p2pKategori', 'Semua Kategori JF', kats);
+      fill('p2pJafung', 'Semua Kelompok Jafung', jafungs);
+
+      fill('t2pUnit', 'Semua Unit Kerja', units);
+      fill('t2pProvinsi', 'Semua Provinsi', provs);
+
+      fill('dpUnit', 'Semua Unit Kerja', units);
+      fill('dpProvinsi', 'Semua Provinsi', provs);
+      fill('dpStatus', 'Semua Status', statuses);
+      fill('dpJenisJabatan', 'Semua Jenis Jabatan', jabs);
+      fill('dpKategori', 'Semua Kategori JF', kats);
+      fill('dpJafung', 'Semua Kelompok Jafung', jafungs);
+    }
+
+    function updateShell() {
+      const activeCount = getActiveEmployees().length;
+      const excludedCount = state.employees.length - activeCount;
+      const flaggedCount = state.employees.filter(e => e._issues && e._issues.length > 0).length;
+
+      document.getElementById('navBadgeKatalog').textContent = formatInt(state.catalog.length);
+      document.getElementById('navBadgePegawai').textContent = formatInt(activeCount);
+      document.getElementById('navBadgeCatatan').textContent = formatInt(flaggedCount);
+
+      document.getElementById('sidebarSourceName').textContent = state.source.type === 'simulation' ? 'Data Simulasi' : state.source.fileName;
+      document.getElementById('sidebarSourceMeta').textContent = `${formatInt(state.employees.length)} baris termuat`;
+      document.getElementById('btnSidebarReset').style.display = state.source.type === 'file' ? 'block' : 'none';
+
+      const meta = PAGE_META[state.activePage];
+      document.getElementById('topbarTitle').textContent = meta.title;
+      document.getElementById('topbarSubtitle').textContent = meta.subtitle;
+
+      const sBadge = document.getElementById('topbarSourceBadge');
+      if (state.source.type === 'simulation') {
+        sBadge.className = 'badge badge-gold';
+        sBadge.textContent = `Data Simulasi (${formatInt(state.employees.length)})`;
+      } else {
+        sBadge.className = 'badge badge-green';
+        sBadge.textContent = `${state.source.fileName} (${formatInt(state.employees.length)})`;
+      }
+
+      const exBadge = document.getElementById('topbarExclusionBadge');
+      if (excludedCount > 0) {
+        exBadge.style.display = 'inline-flex';
+        exBadge.textContent = `${formatInt(excludedCount)} dikecualikan`;
+      } else {
+        exBadge.style.display = 'none';
+      }
+    }
+
+    function switchPage(pageId) {
+      state.activePage = pageId;
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === pageId));
+      document.querySelectorAll('.page-section').forEach(s => s.classList.toggle('active', s.id === 'page-' + pageId));
+      closeMobileSidebar();
+      renderAll();
+    }
+
+    function jumpToDataPegawaiWithFilter(filters) {
+      ['dpSearch', 'dpUnit', 'dpProvinsi', 'dpStatus', 'dpJenisJabatan', 'dpKategori', 'dpJafung']
+        .forEach(id => { document.getElementById(id).value = ''; });
+      Object.keys(filters).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = filters[id];
+      });
+      state.dp.page = 1;
+      switchPage('data-pegawai');
+    }
+
+    function closeMobileSidebar() {
+      document.getElementById('sidebar').classList.remove('open');
+      document.getElementById('sidebarBackdrop').classList.remove('open');
+    }
+
+    // =====================================================================
+    // 8. RENDERER HALAMAN 1: BERANDA
+    // =====================================================================
+    function renderBeranda() {
+      const activeEmps = getActiveEmployees();
+      const total = activeEmps.length;
+
+      const mappedSet = new Set();
+      if (state.catalog.length > 0) {
+        activeEmps.forEach(e => {
+          if (state.catalog.some(p => evaluateMatch(e, p).matched)) mappedSet.add(e['NIP']);
+        });
+      }
+
+      // KARTU 1: Status Pegawai & Kategori JF
+      const pnsCount = activeEmps.filter(e => cleanStr(e['STATUS PEGAWAI']).toUpperCase() === 'PNS').length;
+      const pppkCount = activeEmps.filter(e => cleanStr(e['STATUS PEGAWAI']).toUpperCase() === 'PPPK').length;
+      const pnsPct = total ? (pnsCount / total) * 100 : 0;
+      const pppkPct = total ? (pppkCount / total) * 100 : 0;
+
+      const katRows = KATEGORI_JF_DEFS.map(def => {
+        const subset = activeEmps.filter(e => cleanStr(e['KATEGORI']).toUpperCase() === def.key);
+        const pns = subset.filter(e => cleanStr(e['STATUS PEGAWAI']).toUpperCase() === 'PNS').length;
+        const pppk = subset.filter(e => cleanStr(e['STATUS PEGAWAI']).toUpperCase() === 'PPPK').length;
+        return { key: def.key, label: def.label, count: subset.length, pns, pppk };
+      }).sort((a, b) => b.count - a.count);
+
+      document.getElementById('cardStatusKategori').innerHTML = `
+        <div class="sec-head-row">
+          <span class="sec-head-title">A. Status Pegawai</span>
+          <span class="sec-head-meta">Total: ${formatInt(total)}</span>
+        </div>
+        <div class="seg-bar">
+          <button type="button" class="seg-part navy" style="width:${pnsPct}%" data-filter-status="PNS" title="Filter PNS">
+            ${pnsPct >= 18 ? `PNS ${formatPct(pnsCount, total)}` : ''}
+          </button>
+          <button type="button" class="seg-part gold" style="width:${pppkPct}%" data-filter-status="PPPK" title="Filter PPPK">
+            ${pppkPct >= 18 ? `PPPK ${formatPct(pppkCount, total)}` : ''}
+          </button>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="legend-swatch navy"></span>PNS: ${formatInt(pnsCount)} orang</span>
+          <span class="legend-item gold-text"><span class="legend-swatch gold"></span>PPPK: ${formatInt(pppkCount)} orang</span>
+        </div>
+
+        <hr class="dashed-divider">
+
+        <div class="sec-head-row">
+          <span class="sec-head-title">B. Kategori JF (dipecah PNS / PPPK)</span>
+          <span class="sec-head-meta">Skala: 0–100%</span>
+        </div>
+        <div class="axis-chart-wrap">
+          <div class="axis-gridlines">
+            <span class="axis-gridline" style="left:25%"></span>
+            <span class="axis-gridline" style="left:50%"></span>
+            <span class="axis-gridline" style="left:75%"></span>
+            <span class="axis-gridline" style="left:100%"></span>
+          </div>
+          <div class="axis-rows">
+            ${katRows.map(r => {
+              const wPns = total ? (r.pns / total) * 100 : 0;
+              const wPppk = total ? (r.pppk / total) * 100 : 0;
+              return `
+                <button type="button" class="axis-row-btn" data-filter-kat="${escapeHtml(r.key)}">
+                  <div class="axis-row-top">
+                    <span class="axis-row-label">${escapeHtml(r.label)}</span>
+                    <span class="axis-row-val">${formatInt(r.count)} (${formatPct(r.count, total)})</span>
+                  </div>
+                  <div class="axis-track h14">
+                    ${r.pns > 0 ? `<div class="axis-seg navy" style="width:${wPns}%;min-width:2px"></div>` : ''}
+                    ${r.pppk > 0 ? `<div class="axis-seg gold" style="width:${wPppk}%;min-width:2px"></div>` : ''}
+                  </div>
+                  <div class="axis-row-caption">PNS ${formatInt(r.pns)} · PPPK ${formatInt(r.pppk)}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div class="axis-baseline">
+            <span class="axis-tick">0%</span>
+            <span class="axis-tick">25%</span>
+            <span class="axis-tick">50%</span>
+            <span class="axis-tick">75%</span>
+            <span class="axis-tick">100%</span>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('footerStatusKategori').innerHTML = `
+        <strong style="color:var(--pu-navy)" class="tabular-nums">Total: ${formatInt(total)} pegawai</strong>
+        <span>2 dimensi proporsi</span>
+      `;
+
+      // KARTU 2: Proporsi Jenis Jabatan
+      const isMapMode = state.beranda.jabMode === 'pemetaan';
+      const jabRows = JENIS_JABATAN_DEFS.map(def => {
+        const subset = activeEmps.filter(e => cleanStr(e['JENIS JABATAN']).toUpperCase() === def.key);
+        const pns = subset.filter(e => cleanStr(e['STATUS PEGAWAI']).toUpperCase() === 'PNS').length;
+        const pppk = subset.filter(e => cleanStr(e['STATUS PEGAWAI']).toUpperCase() === 'PPPK').length;
+        const mapped = subset.filter(e => mappedSet.has(e['NIP'])).length;
+        const unmapped = subset.length - mapped;
+        return { key: def.key, label: def.label, count: subset.length, pns, pppk, mapped, unmapped };
+      }).sort((a, b) => b.count - a.count);
+
+      document.getElementById('cardJenisJabatan').innerHTML = `
+        <div class="mode-toolbar">
+          <div class="legend-row" style="margin:0;gap:10px">
+            <span class="legend-item"><span class="legend-swatch navy"></span>${isMapMode ? 'Terpetakan' : 'PNS'}</span>
+            <span class="legend-item"><span class="legend-swatch ${isMapMode ? 'slate' : 'gold'}"></span>${isMapMode ? 'Belum' : 'PPPK'}</span>
+          </div>
+          <div class="pill-toggle">
+            <button type="button" class="${!isMapMode ? 'active' : ''}" data-jabmode="status">PNS / PPPK</button>
+            <button type="button" class="${isMapMode ? 'active' : ''}" data-jabmode="pemetaan">Pemetaan</button>
+          </div>
+        </div>
+
+        <div class="axis-chart-wrap">
+          <div class="axis-gridlines">
+            <span class="axis-gridline" style="left:25%"></span>
+            <span class="axis-gridline" style="left:50%"></span>
+            <span class="axis-gridline" style="left:75%"></span>
+            <span class="axis-gridline" style="left:100%"></span>
+          </div>
+          <div class="axis-rows">
+            ${jabRows.map(r => {
+              const seg1 = isMapMode ? r.mapped : r.pns;
+              const seg2 = isMapMode ? r.unmapped : r.pppk;
+              const w1 = total ? (seg1 / total) * 100 : 0;
+              const w2 = total ? (seg2 / total) * 100 : 0;
+              let caption = '';
+              if (isMapMode) {
+                caption = `Terpetakan ${formatInt(r.mapped)} · Belum ${formatInt(r.unmapped)}`;
+              } else {
+                if (r.count === 0) caption = '0 pegawai';
+                else if (r.pppk === 0) caption = `Seluruhnya PNS (${formatInt(r.pns)})`;
+                else if (r.pns === 0) caption = `Seluruhnya PPPK (${formatInt(r.pppk)})`;
+                else caption = `PNS ${formatInt(r.pns)} · PPPK ${formatInt(r.pppk)}`;
+              }
+              return `
+                <button type="button" class="axis-row-btn" data-filter-jab="${escapeHtml(r.key)}">
+                  <div class="axis-row-top">
+                    <span class="axis-row-label">${escapeHtml(r.label)}</span>
+                    <span class="axis-row-val">${formatInt(r.count)} (${formatPct(r.count, total)})</span>
+                  </div>
+                  <div class="axis-track h13">
+                    ${seg1 > 0 ? `<div class="axis-seg navy" style="width:${w1}%;min-width:2px"></div>` : ''}
+                    ${seg2 > 0 ? `<div class="axis-seg ${isMapMode ? 'slate' : 'gold'}" style="width:${w2}%;min-width:2px"></div>` : ''}
+                  </div>
+                  <div class="axis-row-caption">${caption}</div>
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <div class="axis-baseline">
+            <span class="axis-tick">0%</span>
+            <span class="axis-tick">25%</span>
+            <span class="axis-tick">50%</span>
+            <span class="axis-tick">75%</span>
+            <span class="axis-tick">100%</span>
+          </div>
+        </div>
+      `;
+
+      // KARTU 3: Katalog 4 Kategori Pelatihan
+      let emptyCatCount = 0;
+      const tilesHtml = KATEGORI_PELATIHAN.map(kat => {
+        const progs = state.catalog.filter(p => p.kategori === kat);
+        if (progs.length === 0) {
+          emptyCatCount++;
+          return `
+            <div class="cat-tile empty">
+              <div>
+                <div class="cat-tile-title">${escapeHtml(kat)}</div>
+                <div class="cat-tile-sub">Belum ada program terdaftar</div>
+              </div>
+              <div class="cat-tile-right">
+                <span class="badge">Kosong</span>
+                <button type="button" class="btn btn-sm" data-tile-add="${escapeHtml(kat)}">+ Tambah</button>
+              </div>
+            </div>
+          `;
+        }
+        const covCount = activeEmps.filter(e => progs.some(p => evaluateMatch(e, p).matched)).length;
+        return `
+          <div class="cat-tile active">
+            <div>
+              <div class="cat-tile-title">${escapeHtml(kat)}</div>
+              <div class="cat-tile-sub tabular-nums">Menjaring ${formatInt(covCount)} pegawai (${formatPct(covCount, total)})</div>
+            </div>
+            <div class="cat-tile-right">
+              <span class="badge badge-navy tabular-nums">${formatInt(progs.length)} program</span>
+              <button type="button" class="btn btn-sm btn-navy-outline" data-tile-view="${escapeHtml(kat)}">Lihat</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cardKatalogStatus').innerHTML = `<div class="tile-stack">${tilesHtml}</div>`;
+      document.getElementById('footerKatalogStatus').innerHTML = `
+        <strong style="color:var(--pu-navy)" class="tabular-nums">Total: ${formatInt(state.catalog.length)} program aktif</strong>
+        <span class="tabular-nums">${emptyCatCount === 0 ? 'Seluruh kategori terisi' : `${emptyCatCount} kategori belum terisi`}</span>
+      `;
+
+      // Bind Beranda interactions
+      document.querySelectorAll('[data-filter-status]').forEach(el => {
+        el.addEventListener('click', () => jumpToDataPegawaiWithFilter({ dpStatus: el.dataset.filterStatus }));
+      });
+      document.querySelectorAll('[data-filter-kat]').forEach(el => {
+        el.addEventListener('click', () => jumpToDataPegawaiWithFilter({ dpKategori: el.dataset.filterKat }));
+      });
+      document.querySelectorAll('[data-filter-jab]').forEach(el => {
+        el.addEventListener('click', () => jumpToDataPegawaiWithFilter({ dpJenisJabatan: el.dataset.filterJab }));
+      });
+      document.querySelectorAll('[data-jabmode]').forEach(el => {
+        el.addEventListener('click', () => { state.beranda.jabMode = el.dataset.jabmode; renderBeranda(); });
+      });
+      document.querySelectorAll('[data-tile-add]').forEach(el => {
+        el.addEventListener('click', () => {
+          const kat = el.dataset.tileAdd;
+          switchPage('katalog');
+          openTrainingModal(kat, null);
+        });
+      });
+      document.querySelectorAll('[data-tile-view]').forEach(el => {
+        el.addEventListener('click', () => { state.katalog.filterKat = el.dataset.tileView; switchPage('katalog'); });
+      });
+    }
+
+    // =====================================================================
+    // 9. RENDERER HALAMAN 2: PEGAWAI KE PELATIHAN
+    // =====================================================================
+    function renderPegawaiKePelatihan() {
+      const q = document.getElementById('p2pSearch').value.trim().toLowerCase();
+      const fUnit = document.getElementById('p2pUnit').value;
+      const fProv = document.getElementById('p2pProvinsi').value;
+      const fStatus = document.getElementById('p2pStatus').value;
+      const fJab = document.getElementById('p2pJenisJabatan').value;
+      const fKat = document.getElementById('p2pKategori').value;
+      const fJf = document.getElementById('p2pJafung').value;
+
+      const filtered = state.employees.filter(e => {
+        if (q && !(cleanStr(e['NAMA LENGKAP']) + ' ' + cleanStr(e['NIP'])).toLowerCase().includes(q)) return false;
+        if (fUnit && cleanStr(e['UNIT KERJA / SATUAN KERJA']) !== fUnit) return false;
+        if (fProv && cleanStr(e['PROVINSI']) !== fProv) return false;
+        if (fStatus && cleanStr(e['STATUS PEGAWAI']) !== fStatus) return false;
+        if (fJab && cleanStr(e['JENIS JABATAN']) !== fJab) return false;
+        if (fKat && cleanStr(e['KATEGORI']) !== fKat) return false;
+        if (fJf && cleanStr(e['KELOMPOK JAFUNG']) !== fJf) return false;
+        return true;
+      });
+
+      document.getElementById('p2pCountBadge').textContent = formatInt(filtered.length);
+      const listEl = document.getElementById('p2pEmpList');
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="padding:20px;text-align:center;color:var(--text-muted)">Tidak ada pegawai sesuai filter.</div>`;
+        document.getElementById('p2pDetailContainer').innerHTML = `<div class="card"><div class="card-body"><div class="empty-state">Tidak ada pegawai terpilih.</div></div></div>`;
+        return;
+      }
+
+      if (!filtered.some(e => e['NIP'] === state.p2p.selectedNip)) state.p2p.selectedNip = filtered[0]['NIP'];
+
+      const shown = filtered.slice(0, state.p2p.limit);
+      let listHtml = shown.map(e => {
+        const excl = isExcluded(e);
+        const flag = e._issues && e._issues.length > 0;
+        return `
+          <div class="emp-item ${e['NIP'] === state.p2p.selectedNip ? 'selected' : ''}" data-p2p-nip="${escapeHtml(e['NIP'])}">
+            <div class="emp-item-title">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(e['NAMA LENGKAP'])}</span>
+              ${excl ? `<span class="badge badge-red">Dikecualikan</span>` : flag ? `<span class="badge badge-gold">Ditandai</span>` : ''}
+            </div>
+            <div class="emp-item-sub tabular-nums">${escapeHtml(e['NIP'])} · ${escapeHtml(e['STATUS PEGAWAI'])} · ${escapeHtml(e['PROVINSI'] || '—')}</div>
+          </div>
+        `;
+      }).join('');
+
+      if (filtered.length > shown.length) {
+        listHtml += `
+          <div class="emp-more-btn-wrap">
+            <button type="button" class="btn btn-sm" id="p2pLoadMore">Tampilkan lebih banyak (${formatInt(filtered.length - shown.length)} tersisa)</button>
+          </div>
+        `;
+      }
+      listEl.innerHTML = listHtml;
+
+      listEl.querySelectorAll('[data-p2p-nip]').forEach(el => {
+        el.addEventListener('click', () => { state.p2p.selectedNip = el.dataset.p2pNip; renderPegawaiKePelatihan(); });
+      });
+      const moreBtn = document.getElementById('p2pLoadMore');
+      if (moreBtn) moreBtn.addEventListener('click', () => { state.p2p.limit += 100; renderPegawaiKePelatihan(); });
+
+      const emp = filtered.find(e => e['NIP'] === state.p2p.selectedNip);
+      const excl = isExcluded(emp);
+      const matched = getMatchedPrograms(emp);
+
+      const issueNames = (emp._issues || []).map(id => (ISSUE_DEFS.find(d => d.id === id) || {}).label || id);
+      const issueAlertHtml = issueNames.length ? `
+        <div class="issue-alert-box">
+          <strong>Catatan Data:</strong> ${escapeHtml(issueNames.join('; '))}.
+          <span style="margin-left:6px;font-weight:600">Status: ${excl ? 'Dikecualikan sementara dari pemetaan.' : 'Disertakan dalam pemetaan.'}</span>
+        </div>
+      ` : '';
+
+      let progHtml = '';
+      if (!state.catalog.length) {
+        progHtml = `
+          <div class="empty-state" style="margin-top:16px">
+            <div class="empty-state-title">Katalog pelatihan masih kosong.</div>
+            <div style="margin:6px 0 12px">Tambahkan program pelatihan untuk melihat rekomendasi bagi pegawai ini.</div>
+            <button type="button" class="btn btn-primary btn-sm" id="p2pBtnAdd">+ Tambah Program Pelatihan</button>
+          </div>
+        `;
+      } else if (!matched.length) {
+        progHtml = `<div class="empty-state" style="margin-top:16px">Tidak ada program pelatihan yang sesuai dengan kriteria profil pegawai ini.</div>`;
+      } else {
+        progHtml = `
+          <div style="margin:18px 0 10px;font-size:13px;font-weight:700;color:var(--pu-navy)">Program Pelatihan yang Sesuai (${formatInt(matched.length)})</div>
+          ${matched.map(({ program, reasons }) => `
+            <div class="program-item" style="margin-bottom:8px;padding:11px 14px">
+              <div>
+                <div style="font-size:13.5px;font-weight:700;color:var(--pu-navy)">${escapeHtml(program.nama)}</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">
+                  <span class="badge badge-navy">${escapeHtml(program.kategori)}</span>
+                  ${program.metode ? `<span class="badge">${escapeHtml(program.metode)}</span>` : ''}
+                  ${program.jp ? `<span class="badge tabular-nums">${escapeHtml(program.jp)} JP</span>` : ''}
+                  <span class="badge badge-green">Kriteria: ${escapeHtml(reasons.join(', '))}</span>
+                </div>
+              </div>
+            </div>
+          `).join('')}
+        `;
+      }
+
+      const golLabel = emp['GOLONGAN']
+        ? `${emp['GOLONGAN']}${emp['DESKRIPSI GOLONGAN'] ? ' (' + emp['DESKRIPSI GOLONGAN'] + ')' : ''}`
+        : 'Golongan kosong';
+
+      document.getElementById('p2pDetailContainer').innerHTML = `
+        <div class="card">
+          <div class="card-header" style="padding:18px 24px">
+            <div>
+              <h2 class="card-title" style="font-size:16px">${escapeHtml(emp['NAMA LENGKAP'])}</h2>
+              <p class="card-subtitle tabular-nums" style="margin-top:3px">NIP ${escapeHtml(emp['NIP'])} · ${escapeHtml(emp['STATUS PEGAWAI'])} · ${escapeHtml(golLabel)}</p>
+            </div>
+            <div>${excl ? '<span class="badge badge-red">Dikecualikan</span>' : issueNames.length ? '<span class="badge badge-gold">Ditandai</span>' : '<span class="badge badge-green">Data Valid</span>'}</div>
+          </div>
+          <div class="card-body" style="padding:20px 24px">
+            <div class="detail-meta-grid">
+              <div><div class="profile-label">Jabatan</div><div class="profile-value">${escapeHtml(emp['NAMA JABATAN'] || '—')}</div></div>
+              <div><div class="profile-label">Unit Kerja / Satker</div><div class="profile-value">${escapeHtml(emp['UNIT KERJA / SATUAN KERJA'] || '—')}</div></div>
+              <div><div class="profile-label">Provinsi</div><div class="profile-value">${escapeHtml(emp['PROVINSI'] || '—')}</div></div>
+              <div><div class="profile-label">Jenis Jabatan</div><div class="profile-value">${escapeHtml(emp['JENIS JABATAN'] || '—')}</div></div>
+              <div><div class="profile-label">Kategori JF</div><div class="profile-value">${escapeHtml(emp['KATEGORI'] || '—')}</div></div>
+              <div><div class="profile-label">Kelompok Jafung</div><div class="profile-value">${escapeHtml(emp['KELOMPOK JAFUNG'] || '—')}</div></div>
+              <div><div class="profile-label">Bidang Studi / Jurusan</div><div class="profile-value">${escapeHtml(emp['BIDANG STUDI'] || '(Kosong)')} / ${escapeHtml(emp['JURUSAN'] || '—')}</div></div>
+              <div><div class="profile-label">Teknik PS</div><div class="profile-value">${escapeHtml(emp['TEKNIK PS'] || '—')}</div></div>
+              <div><div class="profile-label">Eselon / Kelas / MKG</div><div class="profile-value">${escapeHtml(emp['ESELON'] || '—')} / ${escapeHtml(emp['KELAS JABATAN'] || '—')} / ${escapeHtml(emp['MKG'] || '—')}</div></div>
+            </div>
+            ${issueAlertHtml}
+            ${progHtml}
+          </div>
+        </div>
+      `;
+
+      const addBtn = document.getElementById('p2pBtnAdd');
+      if (addBtn) addBtn.addEventListener('click', () => openTrainingModal(KATEGORI_PELATIHAN[0], null));
+    }
+
+    // =====================================================================
+    // 10. RENDERER HALAMAN 3: PELATIHAN KE PEGAWAI
+    // =====================================================================
+    function getT2pData() {
+      if (!state.catalog.length) return { program: null, candidates: [] };
+      if (!state.catalog.some(p => p.id === state.t2p.programId)) state.t2p.programId = state.catalog[0].id;
+      const program = state.catalog.find(p => p.id === state.t2p.programId);
+      const fUnit = document.getElementById('t2pUnit').value;
+      const fProv = document.getElementById('t2pProvinsi').value;
+      const q = document.getElementById('t2pSearch').value.trim().toLowerCase();
+
+      const candidates = getActiveEmployees().filter(e => {
+        if (!evaluateMatch(e, program).matched) return false;
+        if (fUnit && cleanStr(e['UNIT KERJA / SATUAN KERJA']) !== fUnit) return false;
+        if (fProv && cleanStr(e['PROVINSI']) !== fProv) return false;
+        if (q && !(cleanStr(e['NAMA LENGKAP']) + ' ' + cleanStr(e['NIP'])).toLowerCase().includes(q)) return false;
+        return true;
+      });
+      return { program, candidates };
+    }
+
+    function renderPelatihanKePegawai() {
+      const sel = document.getElementById('t2pSelectProgram');
+      const emptyBox = document.getElementById('t2pEmptyBox');
+      const ws = document.getElementById('t2pWorkspace');
+
+      if (!state.catalog.length) {
+        sel.innerHTML = `<option value="">Belum ada program pelatihan</option>`;
+        sel.disabled = true;
+        emptyBox.style.display = 'block';
+        ws.style.display = 'none';
+        return;
+      }
+
+      sel.disabled = false;
+      emptyBox.style.display = 'none';
+      ws.style.display = 'block';
+
+      sel.innerHTML = KATEGORI_PELATIHAN.map(kat => {
+        const items = state.catalog.filter(p => p.kategori === kat);
+        if (!items.length) return '';
+        return `<optgroup label="${escapeHtml(kat)}">` +
+          items.map(p => `<option value="${escapeHtml(p.id)}" ${p.id === state.t2p.programId ? 'selected' : ''}>${escapeHtml(p.nama)}</option>`).join('') +
+          `</optgroup>`;
+      }).join('');
+
+      const { candidates } = getT2pData();
+      const totalActive = getActiveEmployees().length;
+      const unitMap = {};
+      const provMap = {};
+      candidates.forEach(c => {
+        const u = cleanStr(c['UNIT KERJA / SATUAN KERJA']) || '(Kosong)';
+        const p = cleanStr(c['PROVINSI']) || '(Kosong)';
+        unitMap[u] = (unitMap[u] || 0) + 1;
+        provMap[p] = (provMap[p] || 0) + 1;
+      });
+
+      document.getElementById('t2pKpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Kandidat Terjaring</div><div class="kpi-value green">${formatInt(candidates.length)}</div><div class="kpi-meta">Sesuai kriteria program</div></div>
+        <div class="kpi-card"><div class="kpi-label">Persentase Pegawai</div><div class="kpi-value">${formatPct(candidates.length, totalActive)}</div><div class="kpi-meta tabular-nums">Dari ${formatInt(totalActive)} pegawai aktif</div></div>
+        <div class="kpi-card"><div class="kpi-label">Unit Kerja Tercakup</div><div class="kpi-value">${formatInt(Object.keys(unitMap).length)}</div><div class="kpi-meta">Satker / unit pusat</div></div>
+        <div class="kpi-card"><div class="kpi-label">Provinsi Tercakup</div><div class="kpi-value">${formatInt(Object.keys(provMap).length)}</div><div class="kpi-meta">Lokasi penempatan</div></div>
+      `;
+
+      const renderTop5 = map => {
+        const sorted = Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, 5);
+        if (!sorted.length) return `<div style="color:var(--text-muted);font-size:12.5px">Tidak ada data distribusi.</div>`;
+        const max = sorted[0][1] || 1;
+        return sorted.map(([k, v]) => `
+          <div class="top5-row">
+            <div class="top5-top">
+              <span class="top5-label" title="${escapeHtml(k)}">${escapeHtml(k)}</span>
+              <span class="top5-val">${formatInt(v)} (${formatPct(v, candidates.length)})</span>
+            </div>
+            <div class="top5-track"><div class="top5-fill" style="width:${(v / max) * 100}%"></div></div>
+          </div>
+        `).join('');
+      };
+
+      document.getElementById('t2pTopUnits').innerHTML = renderTop5(unitMap);
+      document.getElementById('t2pTopProvs').innerHTML = renderTop5(provMap);
+
+      const ps = state.t2p.pageSize;
+      const tp = Math.max(1, Math.ceil(candidates.length / ps));
+      if (state.t2p.page > tp) state.t2p.page = tp;
+      const st = (state.t2p.page - 1) * ps;
+      const rows = candidates.slice(st, st + ps);
+
+      const tblWrap = document.getElementById('t2pTableContainer');
+      if (!candidates.length) {
+        tblWrap.innerHTML = `<div style="padding:18px"><div class="empty-state">Tidak ada kandidat peserta yang memenuhi filter dan kriteria program ini.</div></div>`;
+        return;
+      }
+
+      tblWrap.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th class="num">No</th><th>Nama Lengkap</th><th>NIP</th><th>Status</th><th>Gol.</th><th>Unit Kerja / Satker</th><th>Provinsi</th></tr></thead>
+            <tbody>
+              ${rows.map((r, i) => `
+                <tr>
+                  <td class="num">${st + i + 1}</td>
+                  <td style="font-weight:600;color:var(--pu-navy)">${escapeHtml(r['NAMA LENGKAP'])}</td>
+                  <td class="mono">${escapeHtml(r['NIP'])}</td>
+                  <td>${escapeHtml(r['STATUS PEGAWAI'])}</td>
+                  <td>${escapeHtml(r['GOLONGAN'] || '—')}</td>
+                  <td>${escapeHtml(r['UNIT KERJA / SATUAN KERJA'] || '—')}</td>
+                  <td>${escapeHtml(r['PROVINSI'] || '—')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span class="tabular-nums">Menampilkan ${st + 1}–${st + rows.length} dari ${formatInt(candidates.length)} kandidat</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="button" class="btn btn-sm" id="t2pPrev" ${state.t2p.page <= 1 ? 'disabled' : ''}>Sebelumnya</button>
+            <span class="tabular-nums">${state.t2p.page} / ${tp}</span>
+            <button type="button" class="btn btn-sm" id="t2pNext" ${state.t2p.page >= tp ? 'disabled' : ''}>Berikutnya</button>
+          </div>
+        </div>
+      `;
+      document.getElementById('t2pPrev').addEventListener('click', () => { state.t2p.page--; renderPelatihanKePegawai(); });
+      document.getElementById('t2pNext').addEventListener('click', () => { state.t2p.page++; renderPelatihanKePegawai(); });
+    }
+
+    // =====================================================================
+    // 11. RENDERER HALAMAN 4: KATALOG PELATIHAN
+    // =====================================================================
+    function renderKatalog() {
+      const pills = document.getElementById('katalogFilterPills');
+      pills.innerHTML = `<button type="button" class="pill-btn ${state.katalog.filterKat === '' ? 'active' : ''}" data-kfil="">Semua (${formatInt(state.catalog.length)})</button>` +
+        KATEGORI_PELATIHAN.map(k => {
+          const cnt = state.catalog.filter(p => p.kategori === k).length;
+          return `<button type="button" class="pill-btn ${state.katalog.filterKat === k ? 'active' : ''}" data-kfil="${escapeHtml(k)}">${escapeHtml(k)} (${formatInt(cnt)})</button>`;
+        }).join('');
+      pills.querySelectorAll('[data-kfil]').forEach(b => b.addEventListener('click', () => { state.katalog.filterKat = b.dataset.kfil; renderKatalog(); }));
+
+      const activeEmps = getActiveEmployees();
+      const items = state.katalog.filterKat ? state.catalog.filter(p => p.kategori === state.katalog.filterKat) : state.catalog;
+      const container = document.getElementById('katalogListContainer');
+
+      if (!items.length) {
+        container.innerHTML = `
+          <div class="card">
+            <div class="card-body">
+              <div class="empty-state">
+                <div class="empty-state-title">Belum ada program pelatihan${state.katalog.filterKat ? ' pada kategori ' + escapeHtml(state.katalog.filterKat) : ''}.</div>
+                <div style="margin:6px 0 12px">Gunakan tombol "+ Tambah Program Pelatihan" untuk mulai menyusun katalog.</div>
+                <button type="button" class="btn btn-primary btn-sm" id="kEmptyAdd">+ Tambah Program Pelatihan</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById('kEmptyAdd').addEventListener('click', () => openTrainingModal(state.katalog.filterKat || KATEGORI_PELATIHAN[0], null));
+        return;
+      }
+
+      container.innerHTML = items.map(p => {
+        const cnt = activeEmps.filter(e => evaluateMatch(e, p).matched).length;
+        return `
+          <div class="program-item">
+            <div style="flex:1 1 320px;min-width:0">
+              <div style="font-size:14px;font-weight:700;color:var(--pu-navy)">${escapeHtml(p.nama)}</div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:5px">
+                <span class="badge badge-navy">${escapeHtml(p.kategori)}</span>
+                ${p.metode ? `<span class="badge">${escapeHtml(p.metode)}</span>` : ''}
+                ${p.jp ? `<span class="badge tabular-nums">${escapeHtml(p.jp)} JP</span>` : ''}
+                <span class="badge badge-green tabular-nums">Menjaring ${formatInt(cnt)} dari ${formatInt(activeEmps.length)} pegawai</span>
+              </div>
+              <div style="margin-top:6px;font-size:12px;color:var(--text-sub)">${getRuleChips(p).map(escapeHtml).join(' · ')}</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              <button type="button" class="btn btn-sm btn-navy-outline" data-kview="${escapeHtml(p.id)}">Lihat Kandidat</button>
+              <button type="button" class="btn btn-sm" data-kedit="${escapeHtml(p.id)}">Ubah</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" data-kdel="${escapeHtml(p.id)}">Hapus</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('[data-kview]').forEach(b => b.addEventListener('click', () => { state.t2p.programId = b.dataset.kview; state.t2p.page = 1; switchPage('pelatihan-ke-pegawai'); }));
+      container.querySelectorAll('[data-kedit]').forEach(b => b.addEventListener('click', () => { const p = state.catalog.find(x => x.id === b.dataset.kedit); if (p) openTrainingModal(p.kategori, p); }));
+      container.querySelectorAll('[data-kdel]').forEach(b => b.addEventListener('click', () => {
+        const p = state.catalog.find(x => x.id === b.dataset.kdel);
+        if (!p) return;
+        openConfirm(`Hapus program "${p.nama}" dari katalog?`, () => {
+          state.catalog = state.catalog.filter(x => x.id !== p.id);
+          saveCatalog();
+          renderAll();
+          showToast('Program pelatihan dihapus.');
+        });
+      }));
+    }
+
+    // =====================================================================
+    // 12. RENDERER HALAMAN 5: DATA PEGAWAI
+    // =====================================================================
+    function getFilteredDataPegawai() {
+      const filters = {
+        dpSearch: document.getElementById('dpSearch').value.trim(),
+        dpUnit: document.getElementById('dpUnit').value,
+        dpProvinsi: document.getElementById('dpProvinsi').value,
+        dpStatus: document.getElementById('dpStatus').value,
+        dpJenisJabatan: document.getElementById('dpJenisJabatan').value,
+        dpKategori: document.getElementById('dpKategori').value,
+        dpJafung: document.getElementById('dpJafung').value
+      };
+      const q = filters.dpSearch.toLowerCase();
+      const rows = state.employees.filter(e => {
+        if (q && !(cleanStr(e['NAMA LENGKAP']) + ' ' + cleanStr(e['NIP'])).toLowerCase().includes(q)) return false;
+        if (filters.dpUnit && cleanStr(e['UNIT KERJA / SATUAN KERJA']) !== filters.dpUnit) return false;
+        if (filters.dpProvinsi && cleanStr(e['PROVINSI']) !== filters.dpProvinsi) return false;
+        if (filters.dpStatus && cleanStr(e['STATUS PEGAWAI']) !== filters.dpStatus) return false;
+        if (filters.dpJenisJabatan && cleanStr(e['JENIS JABATAN']) !== filters.dpJenisJabatan) return false;
+        if (filters.dpKategori && cleanStr(e['KATEGORI']) !== filters.dpKategori) return false;
+        if (filters.dpJafung && cleanStr(e['KELOMPOK JAFUNG']) !== filters.dpJafung) return false;
+        return true;
+      });
+      return { filters, rows };
+    }
+
+    function renderDataPegawai() {
+      const { filters, rows: filtered } = getFilteredDataPegawai();
+      const labels = {
+        dpSearch: 'Cari', dpUnit: 'Unit Kerja', dpProvinsi: 'Provinsi',
+        dpStatus: 'Status', dpJenisJabatan: 'Jenis Jabatan', dpKategori: 'Kategori JF', dpJafung: 'Kelompok Jafung'
+      };
+      const chipsWrap = document.getElementById('dpActiveChips');
+      const activePairs = Object.entries(filters).filter(([, v]) => Boolean(v));
+      if (activePairs.length) {
+        chipsWrap.classList.add('open');
+        chipsWrap.innerHTML = `<span style="font-size:11.5px;color:var(--text-muted);font-weight:600">Filter aktif:</span>` +
+          activePairs.map(([k, v]) => `<span class="chip-removable">${labels[k]}: ${escapeHtml(v)} <button type="button" data-clear-dp="${k}" aria-label="Hapus filter">&times;</button></span>`).join('');
+        chipsWrap.querySelectorAll('[data-clear-dp]').forEach(b => b.addEventListener('click', () => {
+          document.getElementById(b.dataset.clearDp).value = '';
+          state.dp.page = 1;
+          renderDataPegawai();
+        }));
+      } else {
+        chipsWrap.classList.remove('open');
+        chipsWrap.innerHTML = '';
+      }
+
+      document.getElementById('dpSubtitleCount').textContent = `${formatInt(filtered.length)} pegawai ditampilkan`;
+
+      const ps = state.dp.pageSize;
+      const tp = Math.max(1, Math.ceil(filtered.length / ps));
+      if (state.dp.page > tp) state.dp.page = tp;
+      const st = (state.dp.page - 1) * ps;
+      const rows = filtered.slice(st, st + ps);
+
+      const container = document.getElementById('dpTableContainer');
+      if (!filtered.length) {
+        container.innerHTML = `<div style="padding:18px"><div class="empty-state">Tidak ada pegawai yang sesuai filter.</div></div>`;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="num">No</th>
+                <th>Nama Lengkap</th>
+                <th>NIP</th>
+                <th>Status</th>
+                <th>Golongan</th>
+                <th>Jenis Jabatan</th>
+                <th>Kategori</th>
+                <th>Unit Kerja / Satker</th>
+                <th>Provinsi</th>
+                <th>Status Data</th>
+                <th class="num">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r, i) => {
+                const excl = isExcluded(r);
+                const statusBadge = excl
+                  ? `<span class="badge badge-red">Dikecualikan</span>`
+                  : r._issues.length > 0
+                  ? `<span class="badge badge-gold">Ditandai (${r._issues.length})</span>`
+                  : `<span class="badge badge-green">Valid</span>`;
+                return `
+                  <tr>
+                    <td class="num">${st + i + 1}</td>
+                    <td style="font-weight:600;color:var(--pu-navy)">${escapeHtml(r['NAMA LENGKAP'])}</td>
+                    <td class="mono">${escapeHtml(r['NIP'])}</td>
+                    <td>${escapeHtml(r['STATUS PEGAWAI'])}</td>
+                    <td>${escapeHtml(r['GOLONGAN'] || '—')}</td>
+                    <td>${escapeHtml(r['JENIS JABATAN'] || '—')}</td>
+                    <td>${escapeHtml(r['KATEGORI'] || '—')}</td>
+                    <td>${escapeHtml(r['UNIT KERJA / SATUAN KERJA'] || '—')}</td>
+                    <td>${escapeHtml(r['PROVINSI'] || '—')}</td>
+                    <td>${statusBadge}</td>
+                    <td class="num"><button type="button" class="btn btn-sm" data-dp-detail="${escapeHtml(r['NIP'])}">Detail</button></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span class="tabular-nums">Menampilkan ${st + 1}–${st + rows.length} dari ${formatInt(filtered.length)} pegawai</span>
+          <div style="display:flex;gap:8px;align-items:center">
+            <button type="button" class="btn btn-sm" id="dpPrev" ${state.dp.page <= 1 ? 'disabled' : ''}>Sebelumnya</button>
+            <span class="tabular-nums">${state.dp.page} / ${tp}</span>
+            <button type="button" class="btn btn-sm" id="dpNext" ${state.dp.page >= tp ? 'disabled' : ''}>Berikutnya</button>
+          </div>
+        </div>
+      `;
+
+      container.querySelectorAll('[data-dp-detail]').forEach(btn => btn.addEventListener('click', () => {
+        state.p2p.selectedNip = btn.dataset.dpDetail;
+        document.getElementById('p2pSearch').value = '';
+        switchPage('pegawai-ke-pelatihan');
+      }));
+      document.getElementById('dpPrev').addEventListener('click', () => { state.dp.page--; renderDataPegawai(); });
+      document.getElementById('dpNext').addEventListener('click', () => { state.dp.page++; renderDataPegawai(); });
+    }
+
+    // =====================================================================
+    // 13. RENDERER HALAMAN 6: CATATAN DATA
+    // =====================================================================
+    function renderCatatanData() {
+      const flagged = state.employees.filter(e => e._issues && e._issues.length > 0).length;
+      const excluded = state.employees.filter(e => isExcluded(e)).length;
+      document.getElementById('catatanSummaryText').textContent =
+        `${formatInt(flagged)} baris unik ditandai · ${formatInt(excluded)} baris dikecualikan sementara`;
+
+      const grid = document.getElementById('issueCardsContainer');
+      grid.innerHTML = ISSUE_DEFS.map(def => {
+        const rows = state.employees.filter(e => e._issues && e._issues.includes(def.id));
+        const excl = Boolean(state.exclusions[def.id]);
+        return `
+          <div class="issue-card ${excl ? 'excluded' : ''}">
+            <div>
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+                <div style="font-size:13.5px;font-weight:700;color:var(--pu-navy)">${escapeHtml(def.label)}</div>
+                <span class="badge ${rows.length ? 'badge-gold' : ''} tabular-nums">${formatInt(rows.length)} baris</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-muted);margin-top:4px">${escapeHtml(def.desc)}</div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border-soft);padding-top:10px;gap:8px;flex-wrap:wrap">
+              <label class="switch-wrap">
+                <input type="checkbox" class="switch-input" data-toggle-issue="${escapeHtml(def.id)}" ${excl ? 'checked' : ''}>
+                <span class="switch-track"></span>
+                <span>${excl ? 'Kecualikan Sementara' : 'Sertakan dalam Pemetaan'}</span>
+              </label>
+              <button type="button" class="btn btn-sm" data-view-issue="${escapeHtml(def.id)}">Lihat Daftar Baris</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('[data-toggle-issue]').forEach(cb => cb.addEventListener('change', () => {
+        state.exclusions[cb.dataset.toggleIssue] = cb.checked;
+        saveExclusions();
+        renderAll();
+      }));
+      grid.querySelectorAll('[data-view-issue]').forEach(b => b.addEventListener('click', () => {
+        state.catatan.viewIssueId = b.dataset.viewIssue;
+        renderCatatanRows();
+      }));
+      renderCatatanRows();
+    }
+
+    function renderCatatanRows() {
+      const card = document.getElementById('issueRowsCard');
+      if (!state.catatan.viewIssueId) { card.style.display = 'none'; return; }
+      const def = ISSUE_DEFS.find(d => d.id === state.catatan.viewIssueId);
+      const rows = state.employees.filter(e => e._issues && e._issues.includes(state.catatan.viewIssueId));
+      card.style.display = 'block';
+      document.getElementById('issueRowsTitle').textContent = `${def ? def.label : ''} (${formatInt(rows.length)} baris)`;
+      document.getElementById('issueRowsTable').innerHTML = rows.length ? `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>NIP</th><th>Nama Lengkap</th><th>Status</th><th>Golongan / Deskripsi</th><th>Bidang Studi</th><th>Teknik PS</th><th>Kategori</th><th>Jenis Jabatan</th></tr></thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td class="mono">${escapeHtml(r['NIP'])}</td>
+                  <td style="font-weight:600">${escapeHtml(r['NAMA LENGKAP'])}</td>
+                  <td>${escapeHtml(r['STATUS PEGAWAI'])}</td>
+                  <td>${escapeHtml(r['GOLONGAN'] || '(Kosong)')} / ${escapeHtml(r['DESKRIPSI GOLONGAN'] || '(Kosong)')}</td>
+                  <td>${escapeHtml(r['BIDANG STUDI'] || '(Kosong)')}</td>
+                  <td>${escapeHtml(r['TEKNIK PS'] || '—')}</td>
+                  <td>${escapeHtml(r['KATEGORI'] || '—')}</td>
+                  <td>${escapeHtml(r['JENIS JABATAN'] || '—')}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      ` : `<div class="card-body"><div class="empty-state">Tidak ada baris pada kategori isu ini.</div></div>`;
+    }
+
+    // =====================================================================
+    // 14. MODAL TAMBAH / UBAH PROGRAM PELATIHAN
+    // =====================================================================
+    function renderCheckGroup(id, name, values, selected) {
+      const sel = new Set(selected || []);
+      const el = document.getElementById(id);
+      el.innerHTML = values.map(v => `
+        <label class="checkbox-label">
+          <input type="checkbox" name="${name}" value="${escapeHtml(v)}" ${sel.has(v) ? 'checked' : ''}>
+          <span>${escapeHtml(v)}</span>
+        </label>
+      `).join('');
+      el.querySelectorAll('input').forEach(i => i.addEventListener('change', updateModalPreview));
+    }
+
+    function readModalRules() {
+      const pick = name => Array.from(document.querySelectorAll(`#trainingModal input[name="${name}"]:checked`)).map(i => i.value);
+      return {
+        statusPegawai: pick('statusPegawai'),
+        eselon: pick('eselon'),
+        jenisJabatan: pick('jenisJabatan'),
+        kategori: pick('kategori'),
+        bidangStudi: pick('bidangStudi'),
+        teknikPs: pick('teknikPs'),
+        kelompokJafung: pick('kelompokJafung')
+      };
+    }
+
+    function updateModalPreview() {
+      const active = getActiveEmployees();
+      const draft = { rules: readModalRules() };
+      const cnt = active.filter(e => evaluateMatch(e, draft).matched).length;
+      document.getElementById('mLivePreview').textContent = `Menjaring ${formatInt(cnt)} dari ${formatInt(active.length)} pegawai`;
+      document.getElementById('mJafungCount').textContent = `${draft.rules.kelompokJafung.length} dipilih`;
+    }
+
+    function openTrainingModal(defaultKat, existing) {
+      document.getElementById('modalTitle').textContent = existing ? 'Ubah Program Pelatihan' : 'Tambah Program Pelatihan';
+      document.getElementById('mId').value = existing ? existing.id : '';
+      document.getElementById('mKategori').innerHTML = KATEGORI_PELATIHAN.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
+      document.getElementById('mKategori').value = existing ? existing.kategori : (defaultKat || KATEGORI_PELATIHAN[0]);
+      document.getElementById('mNama').value = existing ? existing.nama : '';
+      document.getElementById('mMetode').value = existing ? (existing.metode || '') : '';
+      document.getElementById('mJp').value = existing && existing.jp ? existing.jp : '';
+      document.getElementById('mCatatan').value = existing ? (existing.catatan || '') : '';
+      document.getElementById('mJafungSearch').value = '';
+
+      const r = existing && existing.rules ? existing.rules : {};
+      renderCheckGroup('mRuleStatus', 'statusPegawai', uniqueValues('STATUS PEGAWAI'), r.statusPegawai);
+      renderCheckGroup('mRuleEselon', 'eselon', Array.from(new Set([...uniqueValues('ESELON'), '(Kosong)'])), r.eselon);
+      renderCheckGroup('mRuleJenisJabatan', 'jenisJabatan', uniqueValues('JENIS JABATAN'), r.jenisJabatan);
+      renderCheckGroup('mRuleKategori', 'kategori', uniqueValues('KATEGORI'), r.kategori);
+      renderCheckGroup('mRuleBidang', 'bidangStudi', Array.from(new Set([...uniqueValues('BIDANG STUDI'), '(Kosong)'])), r.bidangStudi);
+      renderCheckGroup('mRuleTeknik', 'teknikPs', ['ya', 'tidak'], r.teknikPs);
+
+      const jfEl = document.getElementById('mRuleJafung');
+      const jfOpts = uniqueValues('KELOMPOK JAFUNG');
+      const jfSel = new Set(r.kelompokJafung || []);
+      jfEl.innerHTML = jfOpts.length ? jfOpts.map(jf => `
+        <label class="checkbox-label" data-jf-text="${escapeHtml(jf.toLowerCase())}">
+          <input type="checkbox" name="kelompokJafung" value="${escapeHtml(jf)}" ${jfSel.has(jf) ? 'checked' : ''}>
+          <span>${escapeHtml(jf)}</span>
+        </label>
+      `).join('') : `<span style="font-size:12px;color:var(--text-muted)">Tidak ada data kelompok jafung.</span>`;
+      jfEl.querySelectorAll('input').forEach(i => i.addEventListener('change', updateModalPreview));
+
+      updateModalPreview();
+      document.getElementById('trainingModal').classList.add('open');
+      setTimeout(() => document.getElementById('mNama').focus(), 40);
+    }
+
+    function saveTraining() {
+      const id = document.getElementById('mId').value;
+      const nama = cleanStr(document.getElementById('mNama').value);
+      if (!nama) { showToast('Nama program wajib diisi.', 'error'); return; }
+      const jpRaw = document.getElementById('mJp').value;
+      const payload = {
+        id: id || ('prg_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+        kategori: document.getElementById('mKategori').value,
+        nama,
+        metode: document.getElementById('mMetode').value,
+        jp: jpRaw ? parseInt(jpRaw, 10) : '',
+        catatan: cleanStr(document.getElementById('mCatatan').value),
+        rules: readModalRules()
+      };
+      if (id) {
+        const idx = state.catalog.findIndex(x => x.id === id);
+        if (idx >= 0) state.catalog[idx] = payload;
+        showToast('Program pelatihan diperbarui.', 'success');
+      } else {
+        state.catalog.push(payload);
+        showToast('Program pelatihan ditambahkan.', 'success');
+      }
+      saveCatalog();
+      document.getElementById('trainingModal').classList.remove('open');
+      renderAll();
+    }
+
+    function renderAll() {
+      updateShell();
+      if (state.activePage === 'beranda') renderBeranda();
+      if (state.activePage === 'pegawai-ke-pelatihan') renderPegawaiKePelatihan();
+      if (state.activePage === 'pelatihan-ke-pegawai') renderPelatihanKePegawai();
+      if (state.activePage === 'katalog') renderKatalog();
+      if (state.activePage === 'data-pegawai') renderDataPegawai();
+      if (state.activePage === 'catatan-data') renderCatatanData();
+    }
+
+    // =====================================================================
+    // 15. INISIALISASI & EVENT LISTENERS
+    // =====================================================================
+    function init() {
+      state.employees = hydrateEmployees(SIMULATION_ROWS);
+      state.p2p.selectedNip = state.employees[0]['NIP'];
+      populateAllFilterDropdowns();
+
+      document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => switchPage(b.dataset.page)));
+      document.querySelectorAll('[data-goto]').forEach(b => b.addEventListener('click', () => switchPage(b.dataset.goto)));
+
+      document.getElementById('btnHamburger').addEventListener('click', () => {
+        document.getElementById('sidebar').classList.add('open');
+        document.getElementById('sidebarBackdrop').classList.add('open');
+      });
+      document.getElementById('sidebarBackdrop').addEventListener('click', closeMobileSidebar);
+
+      const excelIn = document.getElementById('inputExcelFile');
+      document.getElementById('btnSidebarUpload').addEventListener('click', () => excelIn.click());
+      excelIn.addEventListener('change', e => { handleExcelUpload(e.target.files[0]); e.target.value = ''; });
+      document.getElementById('btnSidebarReset').addEventListener('click', () => {
+        state.employees = hydrateEmployees(SIMULATION_ROWS);
+        state.source = { type: 'simulation', fileName: 'Data Simulasi' };
+        state.p2p.limit = 100;
+        populateAllFilterDropdowns();
+        renderAll();
+        showToast('Data simulasi dikembalikan.');
+      });
+
+      // Pegawai ke Pelatihan
+      ['p2pSearch', 'p2pUnit', 'p2pProvinsi', 'p2pStatus', 'p2pJenisJabatan', 'p2pKategori', 'p2pJafung'].forEach(id => {
+        document.getElementById(id).addEventListener(id === 'p2pSearch' ? 'input' : 'change', () => {
+          state.p2p.limit = 100;
+          renderPegawaiKePelatihan();
+        });
+      });
+      document.getElementById('p2pReset').addEventListener('click', () => {
+        ['p2pSearch', 'p2pUnit', 'p2pProvinsi', 'p2pStatus', 'p2pJenisJabatan', 'p2pKategori', 'p2pJafung'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        state.p2p.limit = 100;
+        renderPegawaiKePelatihan();
+      });
+
+      // Pelatihan ke Pegawai
+      document.getElementById('t2pBtnAdd').addEventListener('click', () => openTrainingModal(KATEGORI_PELATIHAN[0], null));
+      document.getElementById('t2pSelectProgram').addEventListener('change', e => { state.t2p.programId = e.target.value; state.t2p.page = 1; renderPelatihanKePegawai(); });
+      ['t2pUnit', 't2pProvinsi'].forEach(id => document.getElementById(id).addEventListener('change', () => { state.t2p.page = 1; renderPelatihanKePegawai(); }));
+      document.getElementById('t2pSearch').addEventListener('input', () => { state.t2p.page = 1; renderPelatihanKePegawai(); });
+      document.getElementById('t2pExportXlsx').addEventListener('click', () => {
+        const { program, candidates } = getT2pData();
+        if (program) exportRowsXlsx(candidates, `kandidat_${program.nama.replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 35)}.xlsx`, 'Kandidat');
+      });
+      document.getElementById('t2pExportCsv').addEventListener('click', () => {
+        const { program, candidates } = getT2pData();
+        if (program) exportRowsCsv(candidates, `kandidat_${program.nama.replace(/[^a-zA-Z0-9]+/g, '_').slice(0, 35)}.csv`);
+      });
+
+      // Katalog
+      document.getElementById('btnKatalogAdd').addEventListener('click', () => openTrainingModal(state.katalog.filterKat || KATEGORI_PELATIHAN[0], null));
+
+      // Data Pegawai
+      ['dpSearch', 'dpUnit', 'dpProvinsi', 'dpStatus', 'dpJenisJabatan', 'dpKategori', 'dpJafung'].forEach(id => {
+        document.getElementById(id).addEventListener(id === 'dpSearch' ? 'input' : 'change', () => {
+          state.dp.page = 1;
+          renderDataPegawai();
+        });
+      });
+      document.getElementById('dpReset').addEventListener('click', () => {
+        ['dpSearch', 'dpUnit', 'dpProvinsi', 'dpStatus', 'dpJenisJabatan', 'dpKategori', 'dpJafung'].forEach(id => {
+          document.getElementById(id).value = '';
+        });
+        state.dp.page = 1;
+        renderDataPegawai();
+      });
+      document.getElementById('dpExportXlsx').addEventListener('click', () => {
+        const { rows } = getFilteredDataPegawai();
+        exportRowsXlsx(rows, 'data_pegawai_djps.xlsx', 'Pegawai');
+      });
+      document.getElementById('dpExportCsv').addEventListener('click', () => {
+        const { rows } = getFilteredDataPegawai();
+        exportRowsCsv(rows, 'data_pegawai_djps.csv');
+      });
+
+      // Catatan Data
+      document.getElementById('btnResetExclusions').addEventListener('click', () => {
+        state.exclusions = {};
+        saveExclusions();
+        renderAll();
+        showToast('Seluruh pengecualian telah direset.');
+      });
+      document.getElementById('btnCloseIssueRows').addEventListener('click', () => { state.catatan.viewIssueId = ''; renderCatatanRows(); });
+
+      // Modals
+      document.getElementById('btnCloseModal').addEventListener('click', () => document.getElementById('trainingModal').classList.remove('open'));
+      document.getElementById('btnCancelModal').addEventListener('click', () => document.getElementById('trainingModal').classList.remove('open'));
+      document.getElementById('btnSaveTraining').addEventListener('click', saveTraining);
+      document.getElementById('btnResetModalRules').addEventListener('click', () => {
+        document.querySelectorAll('#trainingModal input[type="checkbox"]').forEach(c => { c.checked = false; });
+        updateModalPreview();
+      });
+      document.getElementById('mJafungSearch').addEventListener('input', e => {
+        const q = e.target.value.trim().toLowerCase();
+        document.querySelectorAll('#mRuleJafung [data-jf-text]').forEach(el => {
+          el.style.display = el.dataset.jfText.includes(q) ? 'inline-flex' : 'none';
+        });
+      });
+
+      document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
+      document.getElementById('btnConfirmOk').addEventListener('click', () => { if (state.confirmCallback) state.confirmCallback(); closeConfirm(); });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          document.getElementById('trainingModal').classList.remove('open');
+          closeConfirm();
+          closeMobileSidebar();
+        }
+      });
+
+      renderAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

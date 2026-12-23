@@ -1,0 +1,17 @@
+# Build artifacts
+pemetaan-web/backend/target/
+pemetaan-web/frontend/node_modules/
+pemetaan-web/frontend/dist/
+pemetaan-web/backend/data/*.db
+pemetaan-web/backend/data/*.db-*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log

@@ -1,0 +1,559 @@
+import { useState, useEffect, createContext, useContext } from "react";
+import { apiGet, apiPost, apiDelete, API } from "./api";
+import "./App.css";
+
+type Employee = any;
+type Program = any;
+
+type AppState = {
+  source: string;
+  count: number;
+  employees: Employee[];
+  total: number;
+  catalog: Program[];
+  exclusions: Record<string, boolean>;
+  refresh: () => Promise<void>;
+};
+
+const Ctx = createContext<AppState | null>(null);
+export const useApp = () => useContext(Ctx)!;
+
+const PAGES = [
+  { id: "beranda", label: "Beranda" },
+  { id: "pegawai-ke-pelatihan", label: "Pegawai ke Pelatihan" },
+  { id: "pelatihan-ke-pegawai", label: "Pelatihan ke Pegawai" },
+  { id: "katalog", label: "Katalog Pelatihan" },
+  { id: "data-pegawai", label: "Data Pegawai" },
+  { id: "catatan-data", label: "Catatan Data" },
+];
+
+export default function App() {
+  const [activePage, setActivePage] = useState("beranda");
+  const [source, setSource] = useState("simulation|Data Simulasi");
+  const [count, setCount] = useState(0);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [total, setTotal] = useState(0);
+  const [catalog, setCatalog] = useState<Program[]>([]);
+  const [exclusions, setExclusions] = useState<Record<string, boolean>>({});
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  useEffect(() => { const h = (e: any) => setActivePage(e.detail); window.addEventListener("goto", h); return () => window.removeEventListener("goto", h); }, []);
+
+  async function refresh() {
+    setLoading(true);
+    try {
+      const info = await apiGet<any>("/source");
+      setSource(info[0] ?? info);
+      setCount(info[1] ?? 0);
+      const page = await apiGet<any>("/employees?page=1&page_size=10000");
+      setEmployees(page.items ?? []);
+      setTotal(page.total ?? 0);
+      const cats = await apiGet<any>("/programs");
+      setCatalog(cats ?? []);
+      const excl = await apiGet<any>("/exclusions");
+      const m: Record<string, boolean> = {};
+      (excl ?? []).forEach((e: any) => { m[e[0]] = e[1]; });
+      setExclusions(m);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { refresh(); }, []);
+
+  const state: AppState = { source, count, employees, total, catalog, exclusions, refresh };
+
+  return (
+    <Ctx.Provider value={state}>
+      <div className="app-shell">
+        <div id="sidebarBackdrop" className={`sidebar-backdrop ${mobileOpen ? "open" : ""}`} onClick={() => setMobileOpen(false)} />
+        <aside id="sidebar" className={`sidebar ${mobileOpen ? "open" : ""}`}>
+          <div className="sidebar-brand">
+            <div className="pu-logo-wrap">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 25000 25000" style={{ display: "block", width: "100%", height: "100%" }}>
+                <rect x="-5.27" y="5.27" width="25000" height="25000" fill="#FCB717" />
+                <path fill="#223468" d="M-5.27 16098.87l0 8906.4 1234.81 -1.27c0.3,-470.09 72.67,-878.56 151.02,-1358.94 536.59,-3422.02 4807.04,-5863.69 8703.93,-4208.85 1802.7,765.53 3139.71,2432.12 3420.41,4221.76 79.37,506.02 31.26,859.25 45.12,1347.3l11444.71 0 0 -8274.18 -1376.08 1.42c-69,644.09 -12.16,1000.67 -277.01,1995.14 -612.37,1605.96 -2146.54,2806.04 -4123.41,2974.36 -2884.37,245.59 -5150.72,-1734.96 -5313.67,-4063.29 -63.74,-910.75 -11.8,-3334.53 -11.8,-4409.27l0 -13224.18 -10114.13 0 1.74 1682.09c1458.18,58.7 2499.44,259.38 3617.57,786.31 4446.11,2095.28 5699.69,7125.95 2813.75,10676.01 -1313.62,1615.93 -3378.29,2740.22 -5723.48,2919.5 -860.9,65.82 -3463.28,29.69 -4493.48,29.69z" />
+              </svg>
+            </div>
+            <div>
+              <div className="brand-title">Pemetaan Pelatihan</div>
+              <div className="brand-subtitle">Ditjen Prasarana Strategis</div>
+            </div>
+          </div>
+          <nav className="sidebar-nav">
+            <div className="nav-group">
+              <div className="nav-group-label">Menu Utama</div>
+              {PAGES.slice(0, 3).map((p) => (
+                <button key={p.id} type="button" className={`nav-item ${activePage === p.id ? "active" : ""}`} onClick={() => { setActivePage(p.id); setMobileOpen(false); }}>
+                  <span className="nav-item-left"><span>{p.label}</span></span>
+                </button>
+              ))}
+            </div>
+            <div className="nav-group">
+              <div className="nav-group-label">Pengelolaan</div>
+              {PAGES.slice(3).map((p) => (
+                <button key={p.id} type="button" className={`nav-item ${activePage === p.id ? "active" : ""}`} onClick={() => { setActivePage(p.id); setMobileOpen(false); }}>
+                  <span className="nav-item-left"><span>{p.label}</span></span>
+                  {p.id === "katalog" && <span className="nav-badge">{catalog.length}</span>}
+                </button>
+              ))}
+            </div>
+          </nav>
+          <div className="sidebar-footer">
+            <div className="source-box">
+              <div className="source-box-label">Sumber Data Aktif</div>
+              <div className="source-box-name">{source.split("|")[1] ?? source}</div>
+              <div className="source-box-meta">{count} baris termuat</div>
+              <label className="btn-sidebar-upload" style={{ display: "block", textAlign: "center", cursor: "pointer" }}>
+                Unggah Data Excel
+                <input type="file" accept=".xlsx,.xls,.csv" style={{ display: "none" }} onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const fd = new FormData(); fd.append("file", f);
+                  await fetch(`${API}/import`, { method: "POST", body: fd });
+                  e.target.value = "";
+                  refresh();
+                }} />
+              </label>
+              <button type="button" className="btn-sidebar-reset" onClick={async () => { await apiPost("/reset"); refresh(); }}>Kembalikan Data Simulasi</button>
+            </div>
+            <div className="sidebar-caption">Kementerian Pekerjaan Umum RI</div>
+          </div>
+        </aside>
+        <div className="main-area">
+          <header className="topbar">
+            <div className="topbar-left">
+              <button type="button" className="btn-hamburger" onClick={() => setMobileOpen(true)}>
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+              </button>
+              <div style={{ minWidth: 0 }}>
+                <h1 className="page-title">{{ beranda: "Beranda", "pegawai-ke-pelatihan": "Pegawai ke Pelatihan", "pelatihan-ke-pegawai": "Pelatihan ke Pegawai", katalog: "Katalog Pelatihan", "data-pegawai": "Data Pegawai", "catatan-data": "Catatan Data" }[activePage]}</h1>
+                <p className="page-subtitle">Pemetaan Pelatihan Pegawai — Ditjen Prasarana Strategis</p>
+              </div>
+            </div>
+            <div className="topbar-right">
+              <span className="badge badge-gold">{count} baris</span>
+            </div>
+          </header>
+          {loading && <div style={{ position: "fixed", inset: 0, background: "rgba(255,255,255,0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 150 }}><div style={{ width: 36, height: 36, border: "4px solid var(--border)", borderTopColor: "var(--pu-navy)", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} /></div>}\n          <main className="content-wrapper">
+            {activePage === "beranda" && <Beranda />}
+            {activePage === "pegawai-ke-pelatihan" && <PegawaiKePelatihan />}
+            {activePage === "pelatihan-ke-pegawai" && <PelatihanKePegawai />}
+            {activePage === "katalog" && <Katalog />}
+            {activePage === "data-pegawai" && <DataPegawai />}
+            {activePage === "catatan-data" && <CatatanData />}
+          </main>
+        </div>
+      </div>
+    </Ctx.Provider>
+  );
+}
+
+// ---------- Beranda ----------
+function Beranda() {
+  const { employees, catalog } = useApp();
+  const total = employees.length;
+  const pns = employees.filter((e) => e.status_pegawai === "PNS").length;
+  const pppk = total - pns;
+  return (
+    <div>
+      <div className="beranda-3col">
+        <div className="beranda-card">
+          <div className="beranda-card-head"><h2 className="card-title">Status Pegawai</h2><p className="card-subtitle">PNS vs PPPK</p></div>
+          <div className="beranda-card-body">
+            <div className="seg-bar">
+              <div className="seg-part navy" style={{ width: `${total ? (pns / total) * 100 : 0}%` }}>PNS {total ? ((pns / total) * 100).toFixed(1) : 0}%</div>
+              <div className="seg-part gold" style={{ width: `${total ? (pppk / total) * 100 : 0}%` }}>PPPK {total ? ((pppk / total) * 100).toFixed(1) : 0}%</div>
+            </div>
+            <div className="legend-row"><span className="legend-item"><span className="legend-swatch navy" />PNS: {pns}</span><span className="legend-item gold-text"><span className="legend-swatch gold" />PPPK: {pppk}</span></div>
+          </div>
+          <div className="beranda-card-footer"><strong>Total: {total} pegawai</strong></div>
+        </div>
+        <div className="beranda-card">
+          <div className="beranda-card-head"><h2 className="card-title">Jenis Jabatan</h2></div>
+          <div className="beranda-card-body">
+            {["JABATAN FUNGSIONAL", "JABATAN PELAKSANA", "JABATAN STRUKTURAL", "JABATAN PERBENDAHARAAN", "JABATAN LAINNYA"].map((j) => {
+              const c = employees.filter((e) => e.jenis_jabatan === j).length;
+              return <div key={j} className="top5-row"><div className="top5-top"><span className="top5-label">{j}</span><span className="top5-val">{c}</span></div><div className="top5-track"><div className="top5-fill" style={{ width: `${total ? (c / total) * 100 : 0}%` }} /></div></div>;
+            })}
+          </div>
+        </div>
+        <div className="beranda-card">
+          <div className="beranda-card-head"><h2 className="card-title">Katalog 4 Kategori</h2></div>
+          <div className="beranda-card-body">
+            {["Manajemen Umum", "Manajemen Konstruksi", "Kepemimpinan", "Fungsional"].map((k) => {
+              const progs = catalog.filter((p) => p.kategori === k);
+              return <div key={k} className={`cat-tile ${progs.length ? "active" : "empty"}`}>
+                <div><div className="cat-tile-title">{k}</div><div className="cat-tile-sub">{progs.length} program</div></div>
+                <span className="badge badge-navy">{progs.length}</span>
+              </div>;
+            })}
+          </div>
+          <div className="beranda-card-footer"><strong>Total: {catalog.length} program</strong></div>
+        </div>
+      </div>
+      <div className="shortcut-grid">
+        <div className="shortcut-card"><div><div className="card-title" style={{ color: "var(--pu-navy)" }}>Pegawai ke Pelatihan</div></div><button className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent("goto", { detail: "pegawai-ke-pelatihan" }))}>Buka</button></div>
+        <div className="shortcut-card"><div><div className="card-title" style={{ color: "var(--pu-navy)" }}>Pelatihan ke Pegawai</div></div><button className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent("goto", { detail: "pelatihan-ke-pegawai" }))}>Buka</button></div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Pegawai ke Pelatihan ----------
+function PegawaiKePelatihan() {
+  const { employees, catalog } = useApp();
+  const [q, setQ] = useState("");
+  const [selectedNip, setSelectedNip] = useState("");
+  const filtered = employees.filter((e) => !q || (e.nama_lengkap + " " + e.nip).toLowerCase().includes(q.toLowerCase()));
+  const emp = filtered.find((e) => e.nip === selectedNip) ?? filtered[0];
+  useEffect(() => { if (!selectedNip && filtered.length) setSelectedNip(filtered[0].nip); }, [filtered.length]);
+
+  return (
+    <div className="split-layout">
+      <div className="card emp-list-panel">
+        <div className="card-header"><h2 className="card-title">Daftar Pegawai</h2><span className="badge">{filtered.length}</span></div>
+        <div style={{ padding: 8 }}><input className="form-control" placeholder="Cari nama/NIP" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="emp-list-scroll">
+          {filtered.slice(0, 100).map((e) => (
+            <div key={e.nip} className={`emp-item ${emp?.nip === e.nip ? "selected" : ""}`} onClick={() => setSelectedNip(e.nip)}>
+              <div className="emp-item-title"><span>{e.nama_lengkap}</span></div>
+              <div className="emp-item-sub">{e.nip} · {e.status_pegawai}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div>
+        {emp && (
+          <div className="card">
+            <div className="card-header"><h2 className="card-title">{emp.nama_lengkap}</h2><p className="card-subtitle">{emp.nip} · {emp.status_pegawai}</p></div>
+            <div className="card-body">
+              <div className="detail-meta-grid">
+                <div><div className="profile-label">Jabatan</div><div className="profile-value">{emp.nama_jabatan || "—"}</div></div>
+                <div><div className="profile-label">Unit Kerja</div><div className="profile-value">{emp.unit_kerja || "—"}</div></div>
+                <div><div className="profile-label">Provinsi</div><div className="profile-value">{emp.provinsi || "—"}</div></div>
+                <div><div className="profile-label">Jenis Jabatan</div><div className="profile-value">{emp.jenis_jabatan || "—"}</div></div>
+                <div><div className="profile-label">Kategori JF</div><div className="profile-value">{emp.kategori || "—"}</div></div>
+                <div><div className="profile-label">Kelompok Jafung</div><div className="profile-value">{emp.kelompok_jafung || "—"}</div></div>
+              </div>
+              {emp.issues?.length > 0 && <div className="issue-alert-box"><strong>Catatan:</strong> {emp.issues.join("; ")}</div>}
+              <div style={{ marginTop: 16, fontWeight: 700, color: "var(--pu-navy)" }}>Program Pelatihan yang Sesuai ({catalog.length})</div>
+              {catalog.map((p) => (
+                <div key={p.id} className="program-item" style={{ marginBottom: 8, padding: "11px 14px" }}>
+                  <div><div style={{ fontSize: "13.5px", fontWeight: 700, color: "var(--pu-navy)" }}>{p.nama}</div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 5 }}>
+                      <span className="badge badge-navy">{p.kategori}</span>
+                      {p.metode && <span className="badge">{p.metode}</span>}
+                      {p.jp && <span className="badge">{p.jp} JP</span>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Pelatihan ke Pegawai ----------
+function PelatihanKePegawai() {
+  const { employees, catalog } = useApp();
+  const [programId, setProgramId] = useState("");
+  const [unit, setUnit] = useState("");
+  const [prov, setProv] = useState("");
+  const prog = catalog.find((p) => p.id === programId) ?? catalog[0];
+  useEffect(() => { if (!programId && catalog.length) setProgramId(catalog[0].id); }, [catalog.length]);
+  const units = [...new Set(employees.map((e) => e.unit_kerja))].sort();
+  const provs = [...new Set(employees.map((e) => e.provinsi))].sort();
+  const candidates = prog ? employees.filter((e) => {
+    if (unit && e.unit_kerja !== unit) return false;
+    if (prov && e.provinsi !== prov) return false;
+    return true;
+  }) : [];
+  const unitMap: Record<string, number> = {};
+  const provMap: Record<string, number> = {};
+  candidates.forEach((c) => { unitMap[c.unit_kerja] = (unitMap[c.unit_kerja] || 0) + 1; provMap[c.provinsi] = (provMap[c.provinsi] || 0) + 1; });
+  const topUnits = Object.entries(unitMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const topProvs = Object.entries(provMap).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="filter-card-body">
+          <div className="a2-filter-grid">
+            <div>
+              <label className="form-label">Program Pelatihan</label>
+              <select className="form-control" value={programId} onChange={(e) => setProgramId(e.target.value)}>
+                {catalog.map((p) => <option key={p.id} value={p.id}>{p.nama}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label">Unit Kerja</label>
+              <select className="form-control" value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">Semua</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+            </div>
+            <div>
+              <label className="form-label">Provinsi</label>
+              <select className="form-control" value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Semua</option>{provs.map((p) => <option key={p} value={p}>{p}</option>)}</select>
+            </div>
+            <button className="btn btn-primary btn-h38" onClick={async () => { await apiPost("/export/xlsx", { rows_nip: candidates.map((c) => c.nip), sheet_name: prog?.nama ?? "kandidat" }); alert("Ekspor XLSX selesai"); }}>Ekspor XLSX</button>
+            <button className="btn btn-h38" onClick={async () => { await apiPost("/export/csv", { rows_nip: candidates.map((c) => c.nip), sheet_name: prog?.nama ?? "kandidat" }); alert("Ekspor CSV selesai"); }}>Ekspor CSV</button>
+          </div>
+        </div>
+      </div>
+      {!catalog.length ? (
+        <div className="card"><div className="card-body"><div className="empty-state"><div className="empty-state-title">Katalog pelatihan masih kosong.</div></div></div></div>
+      ) : (
+        <>
+          <div className="kpi-grid">
+            <div className="kpi-card"><div className="kpi-label">Kandidat Terjaring</div><div className="kpi-value green">{candidates.length}</div></div>
+            <div className="kpi-card"><div className="kpi-label">Persentase</div><div className="kpi-value">{employees.length ? ((candidates.length / employees.length) * 100).toFixed(1) : 0}%</div></div>
+            <div className="kpi-card"><div className="kpi-label">Unit Tercakup</div><div className="kpi-value">{Object.keys(unitMap).length}</div></div>
+            <div className="kpi-card"><div className="kpi-label">Provinsi Tercakup</div><div className="kpi-value">{Object.keys(provMap).length}</div></div>
+          </div>
+          <div className="grid-2" style={{ marginBottom: 16 }}>
+            <div className="card"><div className="card-header"><h2 className="card-title">Top 5 Unit Kerja</h2></div><div className="card-body">{topUnits.map(([k, v]) => <div key={k} className="top5-row"><div className="top5-top"><span className="top5-label">{k}</span><span className="top5-val">{v}</span></div><div className="top5-track"><div className="top5-fill" style={{ width: `${candidates.length ? (v / candidates.length) * 100 : 0}%` }} /></div></div>)}</div></div>
+            <div className="card"><div className="card-header"><h2 className="card-title">Top 5 Provinsi</h2></div><div className="card-body">{topProvs.map(([k, v]) => <div key={k} className="top5-row"><div className="top5-top"><span className="top5-label">{k}</span><span className="top5-val">{v}</span></div><div className="top5-track"><div className="top5-fill" style={{ width: `${candidates.length ? (v / candidates.length) * 100 : 0}%` }} /></div></div>)}</div></div>
+          </div>
+          <div className="card">
+            <div className="card-header"><h2 className="card-title">Daftar Kandidat Peserta</h2></div>
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead><tr><th className="num">No</th><th>Nama Lengkap</th><th>NIP</th><th>Status</th><th>Gol.</th><th>Unit Kerja</th><th>Provinsi</th></tr></thead>
+                <tbody>
+                  {candidates.slice(0, 50).map((c, i) => (
+                    <tr key={c.nip}><td className="num">{i + 1}</td><td style={{ fontWeight: 600, color: "var(--pu-navy)" }}>{c.nama_lengkap}</td><td className="mono">{c.nip}</td><td>{c.status_pegawai}</td><td>{c.golongan}</td><td>{c.unit_kerja}</td><td>{c.provinsi}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Katalog ----------
+function Katalog() {
+  const { catalog, refresh } = useApp();
+  const [filterKat, setFilterKat] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [defaultKat, setDefaultKat] = useState("Manajemen Umum");
+  const items = filterKat ? catalog.filter((p) => p.kategori === filterKat) : catalog;
+  async function saveProgram(payload: any) {
+    await apiPost("/programs", payload);
+    await refresh();
+    setShowModal(false);
+  }
+  async function deleteProgram(id: string) {
+    if (!confirm("Hapus program?")) return;
+    await apiDelete(`/programs/${id}`);
+    await refresh();
+  }
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 14 }}>
+        <div className="card-body" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div className="pill-row">
+            <button className={`pill-btn ${filterKat === "" ? "active" : ""}`} onClick={() => setFilterKat("")}>Semua ({catalog.length})</button>
+            {["Manajemen Umum", "Manajemen Konstruksi", "Kepemimpinan", "Fungsional"].map((k) => (
+              <button key={k} className={`pill-btn ${filterKat === k ? "active" : ""}`} onClick={() => setFilterKat(k)}>{k} ({catalog.filter((p) => p.kategori === k).length})</button>
+            ))}
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={() => { setEditing(null); setDefaultKat(filterKat || "Manajemen Umum"); setShowModal(true); }}>+ Tambah Program</button>
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <div className="card"><div className="card-body"><div className="empty-state"><div className="empty-state-title">Belum ada program pelatihan.</div></div></div></div>
+      ) : (
+        items.map((p) => (
+          <div key={p.id} className="program-item">
+            <div style={{ flex: "1 1 320px", minWidth: 0 }}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "var(--pu-navy)" }}>{p.nama}</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 5 }}>
+                <span className="badge badge-navy">{p.kategori}</span>
+                {p.metode && <span className="badge">{p.metode}</span>}
+                {p.jp && <span className="badge">{p.jp} JP</span>}
+              </div>
+            </div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              <button className="btn btn-sm" onClick={() => { setEditing(p); setShowModal(true); }}>Ubah</button>
+              <button className="btn btn-sm btn-danger-outline" onClick={() => deleteProgram(p.id)}>Hapus</button>
+            </div>
+          </div>
+        ))
+      )}
+      {showModal && <ProgramModal defaultKat={defaultKat} existing={editing} onClose={() => setShowModal(false)} onSave={saveProgram} />}
+    </div>
+  );
+}
+
+function ProgramModal({ defaultKat, existing, onClose, onSave }: any) {
+  const [kategori, setKategori] = useState(existing?.kategori ?? defaultKat);
+  const [nama, setNama] = useState(existing?.nama ?? "");
+  const [metode, setMetode] = useState(existing?.metode ?? "");
+  const [jp, setJp] = useState(existing?.jp ?? "");
+  const [catatan, setCatatan] = useState(existing?.catatan ?? "");
+  const [rules] = useState(existing?.rules ?? {});
+  return (
+    <div className="modal-backdrop open" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header"><h2 className="modal-title">{existing ? "Ubah" : "Tambah"} Program Pelatihan</h2><button className="btn btn-sm" onClick={onClose}>Tutup</button></div>
+        <div className="modal-body">
+          <div className="rule-grid" style={{ marginBottom: 12 }}>
+            <div><label className="form-label">Kategori *</label><select className="form-control" value={kategori} onChange={(e) => setKategori(e.target.value)}>{["Manajemen Umum", "Manajemen Konstruksi", "Kepemimpinan", "Fungsional"].map((k) => <option key={k} value={k}>{k}</option>)}</select></div>
+            <div><label className="form-label">Metode</label><select className="form-control" value={metode} onChange={(e) => setMetode(e.target.value)}><option value="">—</option><option>Distance Learning</option><option>eLearning</option><option>Blended Learning</option><option>Klasikal</option></select></div>
+            <div style={{ gridColumn: "1 / -1" }}><label className="form-label">Nama Program *</label><input className="form-control" value={nama} onChange={(e) => setNama(e.target.value)} /></div>
+            <div><label className="form-label">Jumlah JP</label><input type="number" className="form-control" value={jp} onChange={(e) => setJp(e.target.value)} /></div>
+            <div><label className="form-label">Catatan</label><input className="form-control" value={catatan} onChange={(e) => setCatatan(e.target.value)} /></div>
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button className="btn" onClick={onClose}>Batal</button>
+          <button className="btn btn-primary" onClick={() => onSave({ id: existing?.id, kategori, nama, metode: metode || null, jp: jp ? parseInt(jp) : null, catatan: catatan || null, rules })}>Simpan</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Data Pegawai ----------
+function DataPegawai() {
+  const { employees } = useApp();
+  const [q, setQ] = useState("");
+  const [unit, setUnit] = useState("");
+  const [prov, setProv] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+  const units = [...new Set(employees.map((e) => e.unit_kerja))].sort();
+  const provs = [...new Set(employees.map((e) => e.provinsi))].sort();
+  const statuses = [...new Set(employees.map((e) => e.status_pegawai))].sort();
+
+  const filtered = employees.filter((e) => {
+    if (q && !(e.nama_lengkap + " " + e.nip).toLowerCase().includes(q.toLowerCase())) return false;
+    if (unit && e.unit_kerja !== unit) return false;
+    if (prov && e.provinsi !== prov) return false;
+    if (status && e.status_pegawai !== status) return false;
+    return true;
+  });
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="filter-card-body">
+          <div className="filter-row-1">
+            <div><label className="form-label">Cari Nama / NIP</label><input className="form-control" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+            <div><label className="form-label">Unit Kerja</label><select className="form-control" value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">Semua</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</select></div>
+            <div><label className="form-label">Provinsi</label><select className="form-control" value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Semua</option>{provs.map((p) => <option key={p} value={p}>{p}</option>)}</select></div>
+            <div><button className="btn btn-h38" onClick={() => { setQ(""); setUnit(""); setProv(""); setStatus(""); }}>Reset</button></div>
+          </div>
+          <div className="filter-row-2">
+            <div><label className="form-label">Status Pegawai</label><select className="form-control" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Semua</option>{statuses.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+          </div>
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-header">
+          <div><h2 className="card-title">Tabel Data Pegawai</h2><p className="card-subtitle">{filtered.length} pegawai ditampilkan</p></div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="btn btn-primary btn-sm" onClick={async () => { await apiPost("/export/xlsx", { rows_nip: filtered.map((e) => e.nip), sheet_name: "data_pegawai" }); alert("Ekspor XLSX selesai"); }}>Ekspor XLSX</button>
+            <button className="btn btn-sm" onClick={async () => { await apiPost("/export/csv", { rows_nip: filtered.map((e) => e.nip), sheet_name: "data_pegawai" }); alert("Ekspor CSV selesai"); }}>Ekspor CSV</button>
+          </div>
+        </div>
+        <div className="table-wrap">
+          <table className="data-table">
+            <thead><tr><th className="num">No</th><th>Nama Lengkap</th><th>NIP</th><th>Status</th><th>Golongan</th><th>Jenis Jabatan</th><th>Kategori</th><th>Unit Kerja</th><th>Provinsi</th></tr></thead>
+            <tbody>
+              {filtered.slice((page-1)*pageSize, page*pageSize).map((e, i) => (
+                <tr key={e.nip}><td className="num">{(page-1)*pageSize + i + 1}</td><td style={{ fontWeight: 600, color: "var(--pu-navy)" }}>{e.nama_lengkap}</td><td className="mono">{e.nip}</td><td>{e.status_pegawai}</td><td>{e.golongan}</td><td>{e.jenis_jabatan}</td><td>{e.kategori}</td><td>{e.unit_kerja}</td><td>{e.provinsi}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="pagination">
+          <span>Menampilkan {(page-1)*pageSize+1}–{Math.min(page*pageSize, filtered.length)} dari {filtered.length} pegawai</span>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <button className="btn btn-sm" disabled={page <= 1} onClick={() => setPage(page-1)}>Sebelumnya</button>
+            <span>{page} / {Math.max(1, Math.ceil(filtered.length/pageSize))}</span>
+            <button className="btn btn-sm" disabled={page >= Math.ceil(filtered.length/pageSize)} onClick={() => setPage(page+1)}>Berikutnya</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Catatan Data ----------
+function CatatanData() {
+  const { employees, exclusions, refresh } = useApp();
+  const [viewIssue, setViewIssue] = useState<string | null>(null);
+  const issueDefs = [
+    { id: "golongan_kosong", label: "Golongan / Deskripsi Golongan kosong", desc: "Kolom GOLONGAN kosong atau DESKRIPSI GOLONGAN kosong / bernilai '-'." },
+    { id: "bidang_kosong", label: "Bidang Studi kosong", desc: "Kolom BIDANG STUDI belum terisi." },
+    { id: "eselon_non_struktural", label: "Eselon tidak sesuai Jenis Jabatan", desc: "Kolom ESELON terisi pada pegawai selain JABATAN STRUKTURAL." },
+    { id: "perumahan_non_pu", label: "Penata Kelola Perumahan di JF Bidang Non PU", desc: "Kelompok jafung Penata Kelola Perumahan tercatat pada KATEGORI JF BIDANG NON PU." },
+    { id: "mismatch_bidang_teknik", label: "Ketidaksesuaian Bidang Studi vs Teknik PS", desc: "Kombinasi Teknik/tidak, Non Teknik/ya, atau Bidang Studi kosong/ya." },
+  ];
+  const flagged = employees.filter((e) => e.issues?.length > 0).length;
+  const excluded = employees.filter((e) => e.issues?.some((i: string) => exclusions[i])).length;
+  return (
+    <div>
+      <div className="card" style={{ marginBottom: 14 }}>
+        <div className="card-body" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--pu-navy)" }}>{flagged} baris unik ditandai · {excluded} baris dikecualikan sementara</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>Mengubah status pengecualian hanya memengaruhi tampilan dan perhitungan pemetaan sementara.</div>
+          </div>
+          <button className="btn btn-sm" onClick={async () => { await apiPost("/exclusions/reset"); refresh(); }}>Reset Semua Pengecualian</button>
+        </div>
+      </div>
+      <div className="issue-grid">
+        {issueDefs.map((def) => {
+          const rows = employees.filter((e) => e.issues?.includes(def.id));
+          const excl = !!exclusions[def.id];
+          return (
+            <div key={def.id} className={`issue-card ${excl ? "excluded" : ""}`}>
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                  <div style={{ fontSize: "13.5px", fontWeight: 700, color: "var(--pu-navy)" }}>{def.label}</div>
+                  <span className={`badge ${rows.length ? "badge-gold" : ""}`}>{rows.length} baris</span>
+                </div>
+                <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4 }}>{def.desc}</div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border-soft)", paddingTop: 10, gap: 8, flexWrap: "wrap" }}>
+                <label className="switch-wrap">
+                  <input type="checkbox" className="switch-input" checked={excl} onChange={async (e) => { await apiPost("/exclusions/toggle", { issue_id: def.id, excluded: e.target.checked }); refresh(); }} />
+                  <span className="switch-track" />
+                  <span>{excl ? "Kecualikan Sementara" : "Sertakan dalam Pemetaan"}</span>
+                </label>
+              </div>
+      {viewIssue && (
+        <div className="modal-backdrop open" onClick={() => setViewIssue(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header"><h2 className="modal-title">Baris Terdampak ({employees.filter((e) => e.issues?.includes(viewIssue)).length})</h2><button className="btn btn-sm" onClick={() => setViewIssue(null)}>Tutup</button></div>
+            <div className="modal-body">
+              <div className="table-wrap">
+                <table className="data-table">
+                  <thead><tr><th>NIP</th><th>Nama</th><th>Status</th><th>Golongan</th><th>Bidang Studi</th><th>Teknik PS</th></tr></thead>
+                  <tbody>
+                    {employees.filter((e) => e.issues?.includes(viewIssue)).slice(0, 100).map((r) => (
+                      <tr key={r.nip}><td className="mono">{r.nip}</td><td>{r.nama_lengkap}</td><td>{r.status_pegawai}</td><td>{r.golongan}</td><td>{r.bidang_studi || "(Kosong)"}</td><td>{r.teknik_ps}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
