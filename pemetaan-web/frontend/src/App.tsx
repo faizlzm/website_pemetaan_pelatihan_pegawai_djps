@@ -13,6 +13,7 @@ type AppState = {
   catalog: Program[];
   exclusions: Record<string, boolean>;
   refresh: () => Promise<void>;
+  showToast: (msg: string, type?: string) => void;
 };
 
 const Ctx = createContext<AppState | null>(null);
@@ -51,6 +52,12 @@ export default function App() {
   const [exclusions, setExclusions] = useState<Record<string, boolean>>({});
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [toasts, setToasts] = useState<{ id: number; msg: string; type: string }[]>([]);
+  const showToast = (msg: string, type: string = "info") => {
+    const id = Date.now();
+    setToasts((t) => [...t, { id, msg, type }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
+  };
   useEffect(() => { const h = (e: any) => setActivePage(e.detail); window.addEventListener("goto", h); return () => window.removeEventListener("goto", h); }, []);
 
   async function refresh() {
@@ -77,7 +84,7 @@ export default function App() {
 
   useEffect(() => { refresh(); }, []);
 
-  const state: AppState = { source, count, employees, total, catalog, exclusions, refresh };
+  const state: AppState = { source, count, employees, total, catalog, exclusions, refresh, showToast };
 
   return (
     <Ctx.Provider value={state}>
@@ -161,7 +168,15 @@ export default function App() {
           </main>
         </div>
       </div>
-    </Ctx.Provider>
+          <div style={{ position: "fixed", bottom: 20, right: 20, zIndex: 300, display: "flex", flexDirection: "column", gap: 8, maxWidth: 360 }}>
+        {toasts.map((t) => (
+          <div key={t.id} role="alert" aria-live="polite" style={{ padding: "10px 14px", borderRadius: 6, background: t.type === "error" ? "#B91C1C" : t.type === "success" ? "#15803D" : t.type === "warning" ? "#9A6700" : "#131F40", color: "#fff", fontSize: 13, boxShadow: "0 8px 20px rgba(0,0,0,0.2)", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+            <span>{t.msg}</span>
+            <button onClick={() => setToasts((x) => x.filter((y) => y.id !== t.id))} style={{ background: "transparent", border: "none", color: "#fff", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>&times;</button>
+          </div>
+        ))}
+      </div>
+</Ctx.Provider>
   );
 }
 
@@ -412,7 +427,56 @@ function ProgramModal({ defaultKat, existing, onClose, onSave }: any) {
   const [metode, setMetode] = useState(existing?.metode ?? "");
   const [jp, setJp] = useState(existing?.jp ?? "");
   const [catatan, setCatatan] = useState(existing?.catatan ?? "");
-  const [rules] = useState(existing?.rules ?? {});
+  const [rules, setRules] = useState<any>(existing?.rules ?? {});
+  const [preview, setPreview] = useState<number | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [uniqueVals, setUniqueVals] = useState<Record<string, string[]>>({});
+
+  const dims: { key: string; label: string; col: string }[] = [
+    { key: "statusPegawai", label: "Status Pegawai", col: "STATUS PEGAWAI" },
+    { key: "eselon", label: "Eselon", col: "ESELON" },
+    { key: "jenisJabatan", label: "Jenis Jabatan", col: "JENIS JABATAN" },
+    { key: "kategori", label: "Kategori", col: "KATEGORI" },
+    { key: "bidangStudi", label: "Bidang Studi", col: "BIDANG STUDI" },
+    { key: "teknikPs", label: "Teknik PS", col: "TEKNIK PS" },
+    { key: "kelompokJafung", label: "Kelompok Jafung", col: "KELOMPOK JAFUNG" },
+  ];
+
+  useEffect(() => {
+    dims.forEach((d) => {
+      fetch("http://127.0.0.1:3000/api/unique/" + encodeURIComponent(d.col))
+        .then((r) => r.json())
+        .then((vals) => setUniqueVals((prev) => ({ ...prev, [d.key]: vals })))
+        .catch(() => {});
+    });
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setLoadingPreview(true);
+      fetch("http://127.0.0.1:3000/api/preview", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rules }) })
+        .then((r) => r.json())
+        .then((d) => setPreview(typeof d === "number" ? d : null))
+        .catch(() => setPreview(null))
+        .finally(() => setLoadingPreview(false));
+    }, 400);
+    return () => clearTimeout(t);
+  }, [rules]);
+
+  const toggleRule = (key: string, val: string) => {
+    setRules((prev: any) => {
+      const arr = prev[key] || [];
+      const next = arr.includes(val) ? arr.filter((v: string) => v !== val) : [...arr, val];
+      const nr = { ...prev };
+      if (next.length === 0) delete nr[key]; else nr[key] = next;
+      return nr;
+    });
+  };
+
+  const clearDim = (key: string) => {
+    setRules((prev: any) => { const nr = { ...prev }; delete nr[key]; return nr; });
+  };
+
   return (
     <div className="modal-backdrop open" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -425,34 +489,80 @@ function ProgramModal({ defaultKat, existing, onClose, onSave }: any) {
             <div><label className="form-label">Jumlah JP</label><input type="number" className="form-control" value={jp} onChange={(e) => setJp(e.target.value)} /></div>
             <div><label className="form-label">Catatan</label><input className="form-control" value={catatan} onChange={(e) => setCatatan(e.target.value)} /></div>
           </div>
+          <div style={{ border: "1px solid var(--border)", borderRadius: 6, padding: 12, background: "var(--bg-subtle)" }}>
+            <div style={{ fontWeight: 700, color: "var(--pu-navy)", marginBottom: 8, fontSize: 12 }}>Aturan Kriteria Pencocokan (kosong = semua pegawai)</div>
+            <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 10 }}>Seluruh dimensi yang diisi harus terpenuhi (AND); salah satu nilai dalam dimensi sudah cukup (OR).</div>
+            {dims.map((d) => {
+              const vals = uniqueVals[d.key] || [];
+              const selected = rules[d.key] || [];
+              return (
+                <div key={d.key} style={{ marginBottom: 10, paddingBottom: 8, borderBottom: "1px dashed var(--border-soft)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--pu-navy)", textTransform: "uppercase" }}>{d.label} ({selected.length})</span>
+                    {selected.length > 0 && <button type="button" className="btn btn-sm" style={{ padding: "2px 6px", fontSize: 10 }} onClick={() => clearDim(d.key)}>Hapus</button>}
+                  </div>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 80, overflowY: "auto" }}>
+                    {vals.length === 0 ? <span style={{ fontSize: 11, color: "var(--text-muted)" }}>memuat...</span> :
+                      vals.map((v) => (
+                        <label key={v} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12 }}>
+                          <input type="checkbox" checked={selected.includes(v)} onChange={() => toggleRule(d.key, v)} />
+                          {v || "(Kosong)"}
+                        </label>
+                      ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
         <div className="modal-footer">
-          <button className="btn" onClick={onClose}>Batal</button>
-          <button className="btn btn-primary" onClick={() => onSave({ id: existing?.id, kategori, nama, metode: metode || null, jp: jp ? parseInt(jp) : null, catatan: catatan || null, rules })}>Simpan</button>
+          <span className="badge badge-navy-soft">{loadingPreview ? "Menghitung..." : `Menjaring ${preview ?? "..."} pegawai`}</span>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className="btn" onClick={onClose}>Batal</button>
+            <button className="btn btn-primary" onClick={() => onSave({ id: existing?.id, kategori, nama, metode: metode || null, jp: jp ? parseInt(jp) : null, catatan: catatan || null, rules })}>Simpan</button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-// ---------- Data Pegawai ----------
 function DataPegawai() {
   const { employees } = useApp();
   const [q, setQ] = useState("");
   const [unit, setUnit] = useState("");
   const [prov, setProv] = useState("");
   const [status, setStatus] = useState("");
+  const [jenisJab, setJenisJab] = useState("");
+  const [kategori, setKategori] = useState("");
+  const [jafung, setJafung] = useState("");
+  const [bidang, setBidang] = useState("");
+  const [teknik, setTeknik] = useState("");
+  const [eselon, setEselon] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 25;
   const units = [...new Set(employees.map((e) => e.unit_kerja))].sort();
   const provs = [...new Set(employees.map((e) => e.provinsi))].sort();
   const statuses = [...new Set(employees.map((e) => e.status_pegawai))].sort();
+  const jenisJabs = [...new Set(employees.map((e) => e.jenis_jabatan))].sort();
+  const kategoris = [...new Set(employees.map((e) => e.kategori))].sort();
+  const jafungs = [...new Set(employees.map((e) => e.kelompok_jafung).filter(Boolean))].sort();
+  const bidangs = [...new Set(employees.map((e) => e.bidang_studi).filter(Boolean))].sort();
+  const tekniks = [...new Set(employees.map((e) => e.teknik_ps).filter(Boolean))].sort();
+  const eselons = [...new Set(employees.map((e) => e.eselon).filter(Boolean))].sort();
 
+  useEffect(() => { setPage(1); }, [q, unit, prov, status, jenisJab, kategori, jafung, bidang, teknik, eselon]);
   const filtered = employees.filter((e) => {
     if (q && !(e.nama_lengkap + " " + e.nip).toLowerCase().includes(q.toLowerCase())) return false;
     if (unit && e.unit_kerja !== unit) return false;
     if (prov && e.provinsi !== prov) return false;
     if (status && e.status_pegawai !== status) return false;
+    if (jenisJab && e.jenis_jabatan !== jenisJab) return false;
+    if (kategori && e.kategori !== kategori) return false;
+    if (jafung && e.kelompok_jafung !== jafung) return false;
+    if (bidang && e.bidang_studi !== bidang) return false;
+    if (teknik && e.teknik_ps !== teknik) return false;
+    if (eselon && e.eselon !== eselon) return false;
     return true;
   });
   return (
@@ -463,12 +573,36 @@ function DataPegawai() {
             <div><label className="form-label">Cari Nama / NIP</label><input className="form-control" value={q} onChange={(e) => setQ(e.target.value)} /></div>
             <div><label className="form-label">Unit Kerja</label><select className="form-control" value={unit} onChange={(e) => setUnit(e.target.value)}><option value="">Semua</option>{units.map((u) => <option key={u} value={u}>{u}</option>)}</select></div>
             <div><label className="form-label">Provinsi</label><select className="form-control" value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Semua</option>{provs.map((p) => <option key={p} value={p}>{p}</option>)}</select></div>
-            <div><button className="btn btn-h38" onClick={() => { setQ(""); setUnit(""); setProv(""); setStatus(""); }}>Reset</button></div>
+            <div><button className="btn btn-h38" onClick={() => { setQ(""); setUnit(""); setProv(""); setStatus(""); setJenisJab(""); setKategori(""); setJafung(""); setBidang(""); setTeknik(""); setEselon(""); setPage(1); }}>Reset</button></div>
           </div>
           <div className="filter-row-2">
             <div><label className="form-label">Status Pegawai</label><select className="form-control" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Semua</option>{statuses.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+            <div><label className="form-label">Jenis Jabatan</label><select className="form-control" value={jenisJab} onChange={(e) => setJenisJab(e.target.value)}><option value="">Semua</option>{jenisJabs.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+            <div><label className="form-label">Kategori JF</label><select className="form-control" value={kategori} onChange={(e) => setKategori(e.target.value)}><option value="">Semua</option>{kategoris.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+            <div><label className="form-label">Kelompok Jafung</label><select className="form-control" value={jafung} onChange={(e) => setJafung(e.target.value)}><option value="">Semua</option>{jafungs.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+          </div>
+          <div className="filter-row-2">
+            <div><label className="form-label">Bidang Studi</label><select className="form-control" value={bidang} onChange={(e) => setBidang(e.target.value)}><option value="">Semua</option>{bidangs.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+            <div><label className="form-label">Teknik PS</label><select className="form-control" value={teknik} onChange={(e) => setTeknik(e.target.value)}><option value="">Semua</option>{tekniks.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
+            <div><label className="form-label">Eselon</label><select className="form-control" value={eselon} onChange={(e) => setEselon(e.target.value)}><option value="">Semua</option>{eselons.map((s) => <option key={s} value={s}>{s}</option>)}</select></div>
           </div>
         </div>
+      </div>
+      <div id="dpActiveChips" className="active-chips-bar open">
+        {[
+          q && { k: "Cari", v: q, clear: () => { setQ(""); setPage(1); } },
+          unit && { k: "Unit", v: unit, clear: () => { setUnit(""); setPage(1); } },
+          prov && { k: "Provinsi", v: prov, clear: () => { setProv(""); setPage(1); } },
+          status && { k: "Status", v: status, clear: () => { setStatus(""); setPage(1); } },
+          jenisJab && { k: "Jenis Jabatan", v: jenisJab, clear: () => { setJenisJab(""); setPage(1); } },
+          kategori && { k: "Kategori", v: kategori, clear: () => { setKategori(""); setPage(1); } },
+          jafung && { k: "Kelompok Jafung", v: jafung, clear: () => { setJafung(""); setPage(1); } },
+          bidang && { k: "Bidang Studi", v: bidang, clear: () => { setBidang(""); setPage(1); } },
+          teknik && { k: "Teknik PS", v: teknik, clear: () => { setTeknik(""); setPage(1); } },
+          eselon && { k: "Eselon", v: eselon, clear: () => { setEselon(""); setPage(1); } },
+        ].filter(Boolean).map((c: any) => (
+          <span key={c.k} className="chip-removable">{c.k}: {c.v} <button type="button" onClick={c.clear}>&times;</button></span>
+        ))}
       </div>
       <div className="card">
         <div className="card-header">
