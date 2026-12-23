@@ -6,7 +6,9 @@ mod commands;
 
 use db::init_db;
 use db::Db;
+use models::ExportRequest;
 use std::sync::Arc;
+use axum::response::IntoResponse;
 use axum::{
     routing::{get, post, delete},
     Router,
@@ -16,6 +18,37 @@ use axum::{
 };
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::services::ServeDir;
+
+
+async fn export_xlsx_handler(
+    State(db): State<Arc<Db>>,
+    Json(req): Json<ExportRequest>,
+) -> impl axum::response::IntoResponse {
+    match commands::export_xlsx(State(db), Json(req)).await {
+        Ok(bytes) => {
+            let mut resp = (axum::http::StatusCode::OK, bytes).into_response();
+            resp.headers_mut().insert("content-type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".parse().unwrap());
+            resp.headers_mut().insert("content-disposition", "attachment; filename=\"export.xlsx\"".parse().unwrap());
+            resp
+        }
+        Err((status, msg)) => (status, msg).into_response(),
+    }
+}
+
+async fn export_csv_handler(
+    State(db): State<Arc<Db>>,
+    Json(req): Json<ExportRequest>,
+) -> impl axum::response::IntoResponse {
+    match commands::export_csv(State(db), Json(req)).await {
+        Ok(bytes) => {
+            let mut resp = (axum::http::StatusCode::OK, bytes).into_response();
+            resp.headers_mut().insert("content-type", "text/csv; charset=utf-8".parse().unwrap());
+            resp.headers_mut().insert("content-disposition", "attachment; filename=\"export.csv\"".parse().unwrap());
+            resp
+        }
+        Err((status, msg)) => (status, msg).into_response(),
+    }
+}
 
 async fn import_handler(
     State(db): State<Arc<Db>>,
@@ -166,8 +199,8 @@ async fn main() {
         .route("/preview", post(commands::preview_match))
         .route("/active-count", get(commands::get_active_count))
         .route("/candidates/:program_id", get(commands::list_candidates))
-        .route("/export/xlsx", post(commands::export_xlsx))
-        .route("/export/csv", post(commands::export_csv))
+        .route("/export/xlsx", post(export_xlsx_handler))
+        .route("/export/csv", post(export_csv_handler))
         .route("/presets", get(commands::list_presets).post(commands::save_preset))
         .route("/presets/:id", delete(commands::delete_preset))
         .with_state(state);

@@ -412,7 +412,7 @@ pub async fn list_candidates(State(db): State<Arc<Db>>, Path(program_id): Path<S
     Ok(Json(Page { items, total, page, page_size: ps }))
 }
 
-pub async fn export_xlsx(State(db): State<Arc<Db>>, Json(req): Json<models::ExportRequest>) -> Result<Json<String>, (StatusCode, String)> {
+pub async fn export_xlsx(State(db): State<Arc<Db>>, Json(req): Json<models::ExportRequest>) -> Result<Vec<u8>, (StatusCode, String)> {
     use rust_xlsxwriter::*;
     let conn = db.0.lock().unwrap();
     let all = load_employees(&conn);
@@ -447,13 +447,11 @@ pub async fn export_xlsx(State(db): State<Arc<Db>>, Json(req): Json<models::Expo
             r += 1;
         }
     }
-    let file_path = "./exports/export.xlsx".to_string();
-    std::fs::create_dir_all("./exports").ok();
-    workbook.save(&file_path).map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
-    Ok(Json(file_path))
+    let buf = workbook.save_to_buffer().map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
+    Ok(buf)
 }
 
-pub async fn export_csv(State(db): State<Arc<Db>>, Json(req): Json<models::ExportRequest>) -> Result<Json<String>, (StatusCode, String)> {
+pub async fn export_csv(State(db): State<Arc<Db>>, Json(req): Json<models::ExportRequest>) -> Result<Vec<u8>, (StatusCode, String)> {
     let conn = db.0.lock().unwrap();
     let all = load_employees(&conn);
     let map: HashMap<String, &Employee> = all.iter().map(|e| (e.nip.clone(), e)).collect();
@@ -486,10 +484,8 @@ pub async fn export_csv(State(db): State<Arc<Db>>, Json(req): Json<models::Expor
             lines.push(row.join(","));
         }
     }
-    let file_path = "./exports/export.csv".to_string();
-    std::fs::create_dir_all("./exports").ok();
-    std::fs::write(&file_path, lines.join("\r\n")).map_err(|e| (StatusCode::BAD_REQUEST, e.to_string()))?;
-    Ok(Json(file_path))
+    let csv = lines.join("\r\n");
+    Ok(csv.into_bytes())
 }
 
 pub async fn list_presets(State(db): State<Arc<Db>>) -> Result<Json<Vec<(i64, String, String)>>, (StatusCode, String)> {

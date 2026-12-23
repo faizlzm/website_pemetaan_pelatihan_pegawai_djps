@@ -27,6 +27,20 @@ const PAGES = [
   { id: "catatan-data", label: "Catatan Data" },
 ];
 
+async function downloadExport(path: string, body: any, filename: string) {
+  const r = await fetch("http://127.0.0.1:3000/api" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { alert("Gagal ekspor: " + (await r.text())); return; }
+  const blob = await r.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export default function App() {
   const [activePage, setActivePage] = useState("beranda");
   const [source, setSource] = useState("simulation|Data Simulasi");
@@ -117,7 +131,7 @@ export default function App() {
                   refresh();
                 }} />
               </label>
-              <button type="button" className="btn-sidebar-reset" onClick={async () => { await apiPost("/reset"); refresh(); }}>Kembalikan Data Simulasi</button>
+              <button type="button" className="btn-sidebar-reset" onClick={async () => { if (confirm("Hapus data aktif? Data simulasi akan dikembalikan.")) { await apiPost("/reset"); refresh(); } }}>Hapus Data Aktif</button>
             </div>
             <div className="sidebar-caption">Kementerian Pekerjaan Umum RI</div>
           </div>
@@ -298,8 +312,8 @@ function PelatihanKePegawai() {
               <label className="form-label">Provinsi</label>
               <select className="form-control" value={prov} onChange={(e) => setProv(e.target.value)}><option value="">Semua</option>{provs.map((p) => <option key={p} value={p}>{p}</option>)}</select>
             </div>
-            <button className="btn btn-primary btn-h38" onClick={async () => { await apiPost("/export/xlsx", { rows_nip: candidates.map((c) => c.nip), sheet_name: prog?.nama ?? "kandidat" }); alert("Ekspor XLSX selesai"); }}>Ekspor XLSX</button>
-            <button className="btn btn-h38" onClick={async () => { await apiPost("/export/csv", { rows_nip: candidates.map((c) => c.nip), sheet_name: prog?.nama ?? "kandidat" }); alert("Ekspor CSV selesai"); }}>Ekspor CSV</button>
+            <button className="btn btn-primary btn-h38" onClick={async () => { await downloadExport("/export/xlsx", { rows_nip: candidates.map((c) => c.nip), sheet_name: prog?.nama ?? "kandidat" }, "kandidat.xlsx"); }}>Ekspor XLSX</button>
+            <button className="btn btn-h38" onClick={async () => { await downloadExport("/export/csv", { rows_nip: candidates.map((c) => c.nip), sheet_name: prog?.nama ?? "kandidat" }, "kandidat.csv"); }}>Ekspor CSV</button>
           </div>
         </div>
       </div>
@@ -460,8 +474,8 @@ function DataPegawai() {
         <div className="card-header">
           <div><h2 className="card-title">Tabel Data Pegawai</h2><p className="card-subtitle">{filtered.length} pegawai ditampilkan</p></div>
           <div style={{ display: "flex", gap: 8 }}>
-            <button className="btn btn-primary btn-sm" onClick={async () => { await apiPost("/export/xlsx", { rows_nip: filtered.map((e) => e.nip), sheet_name: "data_pegawai" }); alert("Ekspor XLSX selesai"); }}>Ekspor XLSX</button>
-            <button className="btn btn-sm" onClick={async () => { await apiPost("/export/csv", { rows_nip: filtered.map((e) => e.nip), sheet_name: "data_pegawai" }); alert("Ekspor CSV selesai"); }}>Ekspor CSV</button>
+            <button className="btn btn-primary btn-sm" onClick={async () => { await downloadExport("/export/xlsx", { rows_nip: filtered.map((e) => e.nip), sheet_name: "data_pegawai" }, "data_pegawai.xlsx"); }}>Ekspor XLSX</button>
+            <button className="btn btn-sm" onClick={async () => { await downloadExport("/export/csv", { rows_nip: filtered.map((e) => e.nip), sheet_name: "data_pegawai" }, "data_pegawai.csv"); }}>Ekspor CSV</button>
           </div>
         </div>
         <div className="table-wrap">
