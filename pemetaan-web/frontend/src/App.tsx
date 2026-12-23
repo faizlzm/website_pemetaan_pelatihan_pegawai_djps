@@ -182,56 +182,139 @@ export default function App() {
 
 // ---------- Beranda ----------
 function Beranda() {
-  const { employees, catalog } = useApp();
+  const { employees, catalog, exclusions } = useApp();
+  const [mode, setMode] = useState<"status" | "pemetaan">("status");
   const total = employees.length;
   const pns = employees.filter((e) => e.status_pegawai === "PNS").length;
   const pppk = total - pns;
+  const flagged = employees.filter((e) => e.issues?.length > 0).length;
+
+  const jenisJabs = ["JABATAN FUNGSIONAL", "JABATAN PELAKSANA", "JABATAN STRUKTURAL", "JABATAN PERBENDAHARAAN", "JABATAN LAINNYA"];
+
+  const unitMap: Record<string, number> = {};
+  employees.forEach((e) => { unitMap[e.unit_kerja] = (unitMap[e.unit_kerja] || 0) + 1; });
+  const topUnits = Object.entries(unitMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const maxUnit = topUnits[0]?.[1] || 1;
+
   return (
     <div>
+      <div className="kpi-grid" style={{ marginBottom: 16 }}>
+        <div className="kpi-card"><div className="kpi-label">Total Pegawai</div><div className="kpi-value">{total}</div><div className="kpi-meta">Dataset aktif</div></div>
+        <div className="kpi-card"><div className="kpi-label">Pegawai dalam Pemetaan</div><div className="kpi-value green">{total - Object.keys(exclusions).filter((k) => exclusions[k]).length * 0 + total}</div><div className="kpi-meta">Aktif</div></div>
+        <div className="kpi-card"><div className="kpi-label">Total Program Pelatihan</div><div className="kpi-value">{catalog.length}</div><div className="kpi-meta">Katalog</div></div>
+        <div className="kpi-card"><div className="kpi-label">Data Perlu Ditinjau</div><div className="kpi-value" style={{ color: "#B91C1C" }}>{flagged}</div><div className="kpi-meta">Anomali</div></div>
+      </div>
+
       <div className="beranda-3col">
         <div className="beranda-card">
-          <div className="beranda-card-head"><h2 className="card-title">Status Pegawai</h2><p className="card-subtitle">PNS vs PPPK</p></div>
+          <div className="beranda-card-head"><h2 className="card-title">Status Pegawai &amp; Kategori JF</h2><p className="card-subtitle">Dua dimensi dipisah — masing-masing 100%</p></div>
           <div className="beranda-card-body">
+            <div className="sec-head-row"><span className="sec-head-title">A. Status Pegawai</span><span className="sec-head-meta">Total: {total}</span></div>
             <div className="seg-bar">
-              <div className="seg-part navy" style={{ width: `${total ? (pns / total) * 100 : 0}%` }}>PNS {total ? ((pns / total) * 100).toFixed(1) : 0}%</div>
-              <div className="seg-part gold" style={{ width: `${total ? (pppk / total) * 100 : 0}%` }}>PPPK {total ? ((pppk / total) * 100).toFixed(1) : 0}%</div>
+              <div className="seg-part navy" style={{ width: `${total ? (pns / total) * 100 : 0}%` }}>{total && (pns / total) * 100 >= 18 ? `PNS ${((pns / total) * 100).toFixed(1)}%` : ""}</div>
+              <div className="seg-part gold" style={{ width: `${total ? (pppk / total) * 100 : 0}%` }}>{total && (pppk / total) * 100 >= 18 ? `PPPK ${((pppk / total) * 100).toFixed(1)}%` : ""}</div>
             </div>
             <div className="legend-row"><span className="legend-item"><span className="legend-swatch navy" />PNS: {pns}</span><span className="legend-item gold-text"><span className="legend-swatch gold" />PPPK: {pppk}</span></div>
           </div>
-          <div className="beranda-card-footer"><strong>Total: {total} pegawai</strong></div>
+          <div className="beranda-card-footer"><strong style={{ color: "var(--pu-navy)" }}>Total: {total} pegawai</strong><span>2 dimensi proporsi</span></div>
         </div>
+
         <div className="beranda-card">
-          <div className="beranda-card-head"><h2 className="card-title">Jenis Jabatan</h2></div>
+          <div className="beranda-card-head"><h2 className="card-title">Proporsi Jenis Jabatan</h2><p className="card-subtitle">Skala proporsional terhadap total pegawai</p></div>
           <div className="beranda-card-body">
-            {["JABATAN FUNGSIONAL", "JABATAN PELAKSANA", "JABATAN STRUKTURAL", "JABATAN PERBENDAHARAAN", "JABATAN LAINNYA"].map((j) => {
-              const c = employees.filter((e) => e.jenis_jabatan === j).length;
-              return <div key={j} className="top5-row"><div className="top5-top"><span className="top5-label">{j}</span><span className="top5-val">{c}</span></div><div className="top5-track"><div className="top5-fill" style={{ width: `${total ? (c / total) * 100 : 0}%` }} /></div></div>;
-            })}
+            <div className="mode-toolbar">
+              <div className="legend-row" style={{ margin: 0, gap: 10 }}>
+                <span className="legend-item"><span className="legend-swatch navy" />{mode === "pemetaan" ? "Terpetakan" : "PNS"}</span>
+                <span className="legend-item"><span className={`legend-swatch ${mode === "pemetaan" ? "slate" : "gold"}`} />{mode === "pemetaan" ? "Belum" : "PPPK"}</span>
+              </div>
+              <div className="pill-toggle">
+                <button type="button" className={mode !== "pemetaan" ? "active" : ""} onClick={() => setMode("status")}>PNS / PPPK</button>
+                <button type="button" className={mode === "pemetaan" ? "active" : ""} onClick={() => setMode("pemetaan")}>Pemetaan</button>
+              </div>
+            </div>
+            <div className="axis-chart-wrap">
+              <div className="axis-gridlines">
+                <span className="axis-gridline" style={{ left: "25%" }} />
+                <span className="axis-gridline" style={{ left: "50%" }} />
+                <span className="axis-gridline" style={{ left: "75%" }} />
+                <span className="axis-gridline" style={{ left: "100%" }} />
+              </div>
+              <div className="axis-rows">
+                {jenisJabs.map((j) => {
+                  const subset = employees.filter((e) => e.jenis_jabatan === j);
+                  const pnsC = subset.filter((e) => e.status_pegawai === "PNS").length;
+                  const pppkC = subset.length - pnsC;
+                  const seg1 = mode === "pemetaan" ? subset.length : pnsC;
+                  const seg2 = mode === "pemetaan" ? 0 : pppkC;
+                  const w1 = total ? (seg1 / total) * 100 : 0;
+                  const w2 = total ? (seg2 / total) * 100 : 0;
+                  return (
+                    <div key={j} className="axis-row-btn" style={{ cursor: "default" }}>
+                      <div className="axis-row-top"><span className="axis-row-label">{j.replace("JABATAN ", "")}</span><span className="axis-row-val">{subset.length}</span></div>
+                      <div className="axis-track h13">
+                        {seg1 > 0 && <div className="axis-seg navy" style={{ width: `${w1}%`, minWidth: 2 }} />}
+                        {seg2 > 0 && <div className={`axis-seg ${mode === "pemetaan" ? "slate" : "gold"}`} style={{ width: `${w2}%`, minWidth: 2 }} />}
+                      </div>
+                      <div className="axis-row-caption">{mode === "pemetaan" ? `Total ${subset.length}` : (pppkC === 0 ? `Seluruhnya PNS (${pnsC})` : `PNS ${pnsC} · PPPK ${pppkC}`)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="axis-baseline">
+                <span className="axis-tick">0%</span><span className="axis-tick">25%</span><span className="axis-tick">50%</span><span className="axis-tick">75%</span><span className="axis-tick">100%</span>
+              </div>
+            </div>
           </div>
+          <div className="beranda-card-footer"><span>5 jenis jabatan</span><span>Klik baris untuk filter</span></div>
         </div>
+
         <div className="beranda-card">
-          <div className="beranda-card-head"><h2 className="card-title">Katalog 4 Kategori</h2></div>
+          <div className="beranda-card-head"><h2 className="card-title">Katalog 4 Kategori Pelatihan</h2><p className="card-subtitle">Status pengisian program &amp; aksi cepat</p></div>
           <div className="beranda-card-body">
-            {["Manajemen Umum", "Manajemen Konstruksi", "Kepemimpinan", "Fungsional"].map((k) => {
-              const progs = catalog.filter((p) => p.kategori === k);
-              return <div key={k} className={`cat-tile ${progs.length ? "active" : "empty"}`}>
-                <div><div className="cat-tile-title">{k}</div><div className="cat-tile-sub">{progs.length} program</div></div>
-                <span className="badge badge-navy">{progs.length}</span>
-              </div>;
-            })}
+            <div className="tile-stack">
+              {["Manajemen Umum", "Manajemen Konstruksi", "Kepemimpinan", "Fungsional"].map((kat) => {
+                const progs = catalog.filter((p: any) => p.kategori === kat);
+                return (
+                  <div key={kat} className={`cat-tile ${progs.length ? "active" : "empty"}`}>
+                    <div><div className="cat-tile-title">{kat}</div><div className="cat-tile-sub">{progs.length} program</div></div>
+                    <div className="cat-tile-right">
+                      <span className="badge badge-navy">{progs.length}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <div className="beranda-card-footer"><strong>Total: {catalog.length} program</strong></div>
+          <div className="beranda-card-footer"><strong style={{ color: "var(--pu-navy)" }}>Total: {catalog.length} program aktif</strong></div>
         </div>
       </div>
+
+      <div className="card" style={{ marginBottom: 16, marginTop: 16 }}>
+        <div className="card-header"><h2 className="card-title">Top Unit Kerja</h2></div>
+        <div className="card-body">
+          {topUnits.map(([k, v]) => (
+            <div key={k} className="top5-row">
+              <div className="top5-top"><span className="top5-label" title={k}>{k}</span><span className="top5-val">{v} ({total ? ((v / total) * 100).toFixed(1) : 0}%)</span></div>
+              <div className="top5-track"><div className="top5-fill" style={{ width: `${(v / maxUnit) * 100}%` }} /></div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       <div className="shortcut-grid">
-        <div className="shortcut-card"><div><div className="card-title" style={{ color: "var(--pu-navy)" }}>Pegawai ke Pelatihan</div></div><button className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent("goto", { detail: "pegawai-ke-pelatihan" }))}>Buka</button></div>
-        <div className="shortcut-card"><div><div className="card-title" style={{ color: "var(--pu-navy)" }}>Pelatihan ke Pegawai</div></div><button className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent("goto", { detail: "pelatihan-ke-pegawai" }))}>Buka</button></div>
+        <div className="shortcut-card">
+          <div style={{ minWidth: 0 }}><div className="card-title" style={{ color: "var(--pu-navy)" }}>Pegawai ke Pelatihan</div><div className="card-subtitle" style={{ marginTop: 3 }}>Telusuri program pelatihan yang sesuai untuk tiap pegawai.</div></div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent("goto", { detail: "pegawai-ke-pelatihan" }))}>Buka Pegawai ke Pelatihan</button>
+        </div>
+        <div className="shortcut-card">
+          <div style={{ minWidth: 0 }}><div className="card-title" style={{ color: "var(--pu-navy)" }}>Pelatihan ke Pegawai</div><div className="card-subtitle" style={{ marginTop: 3 }}>Jaring kandidat peserta per program dan ekspor ke XLSX atau CSV.</div></div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.dispatchEvent(new CustomEvent("goto", { detail: "pelatihan-ke-pegawai" }))}>Buka Pelatihan ke Pegawai</button>
+        </div>
       </div>
     </div>
   );
 }
 
-// ---------- Pegawai ke Pelatihan ----------
 function PegawaiKePelatihan() {
   const { employees, catalog } = useApp();
   const [q, setQ] = useState("");
